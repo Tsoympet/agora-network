@@ -282,7 +282,8 @@ smoke_all() {
   local peer
   peer="$(peer_id_of "$RPC_A")"
   echo "node-a peer_id=$peer"
-  export AGORA_BOOTSTRAP="/ip4/127.0.0.1/tcp/16121/p2p/$peer"
+  # Dial the same multiaddr node-a bound (respects AGORA_LISTEN_A overrides).
+  export AGORA_BOOTSTRAP="${LISTEN_A}/p2p/${peer}"
   start_bg node-b "$0" node-b
   unset AGORA_BOOTSTRAP || true
 
