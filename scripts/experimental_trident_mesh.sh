@@ -215,7 +215,9 @@ build_default() {
   else
     echo "Building default features (RandomX + RocksDB) for M1"
     export LIBCLANG_PATH="${LIBCLANG_PATH:-$(dirname "$(find /usr/lib -name 'libclang.so*' 2>/dev/null | head -1)")}"
-    echo "LIBCLANG_PATH=${LIBCLANG_PATH:-unset}"
+    # RocksDB 8.10 (librocksdb-sys 0.16) omits <cstdint> on newer GCC.
+    export CXXFLAGS="${CXXFLAGS:--include cstdint}"
+    echo "LIBCLANG_PATH=${LIBCLANG_PATH:-unset} CXXFLAGS=$CXXFLAGS"
     cargo build -p agora-node -p agora-dns-seeder -p agora-miner-sidecar
   fi
   # Refuse a silent SHA-256 miner when M1 is claimed.
