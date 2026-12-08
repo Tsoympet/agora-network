@@ -114,6 +114,7 @@ export {
   buildSignedOvlExecution,
   buildSignedTltCovenant,
   sendAccountTransfer,
+  sendAccountTransferFromSecret,
   sendDrcOfferCancel,
   sendDrcOfferCreate,
   sendDrcPayment,

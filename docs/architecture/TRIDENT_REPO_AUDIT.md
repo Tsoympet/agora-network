@@ -315,10 +315,13 @@ This audit close-out adds:
   returns the signable checkpoint `body`.
 - Local Experimental mesh runbook:
   `scripts/experimental_trident_mesh.sh` +
-  `scripts/experimental_trident_smoke.mjs`. `agora-miner-sidecar`
-  `--no-default-features` matches a SHA-256 RandomX-fallback node.
-  Recorded host results (boot / IBD / inclusion / dual-PoS) are in
-  `docs/ops/PUBLIC_TESTNET.md`. Not Public testnet. Trident boot now
-  applies artifact `pow_work_threshold` as live `FinalityPowPolicy`.
-  Desktop/mobile include a read-only `agora_getDrcBookOffers` page
-  (native DRC vs one issued asset). Order-entry stays in the send form.
+  `scripts/experimental_trident_smoke.mjs`. **M1 path:**
+  `./scripts/experimental_trident_mesh.sh smoke-all` with default
+  features (RandomX + RocksDB) — TLT spend, OVL/DRC account transfers,
+  RandomX mine past `pow_work_threshold`, dual-PoS finalize.
+  `--no-default-features` / SHA-256 fallback is lab-only and does **not**
+  close M1. Recorded results in `docs/ops/PUBLIC_TESTNET.md`. Not Public
+  testnet. Trident boot applies artifact `pow_work_threshold` as live
+  `FinalityPowPolicy`. Desktop/mobile include a read-only
+  `agora_getDrcBookOffers` page (native DRC vs one issued asset).
+  Order-entry stays in the send form.
