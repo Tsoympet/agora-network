@@ -120,6 +120,14 @@ docker compose up faucet               # capped mint faucet
 
 See [`docs/ops/PUBLIC_TESTNET.md`](docs/ops/PUBLIC_TESTNET.md).
 
+### Experimental Trident mesh (M1)
+
+Default-features RandomX + RocksDB dual-PoS smoke (not Public testnet):
+
+```bash
+./scripts/experimental_trident_mesh.sh smoke-all
+```
+
 ### Mine (RandomX)
 
 ```bash

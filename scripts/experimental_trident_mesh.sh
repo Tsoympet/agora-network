@@ -4,19 +4,24 @@
 # Uses docs/genesis/trident.experimental.public-testnet.json.
 # Does not touch frozen v2 datadirs or agora-trident-testnet-1 ceremony keys.
 #
-# Usage:
+# M1 path (closes milestone): default-features RandomX + RocksDB.
+#   ./scripts/experimental_trident_mesh.sh build
+#   ./scripts/experimental_trident_mesh.sh smoke-all
+#
+# SHA-256 / --no-default-features is a lab fallback only and does NOT close M1.
+# Set AGORA_ALLOW_SHA256_FALLBACK=1 to opt into that path explicitly.
+#
+# Manual steps:
 #   ./scripts/experimental_trident_mesh.sh wipe
 #   ./scripts/experimental_trident_mesh.sh seeder
 #   ./scripts/experimental_trident_mesh.sh node-a
 #   ./scripts/experimental_trident_mesh.sh node-b
 #   ./scripts/experimental_trident_mesh.sh wait-peers
-#   ./scripts/experimental_trident_mesh.sh smoke-tx    # A admit → B pending / mempool
+#   ./scripts/experimental_trident_mesh.sh smoke-tx
+#   ./scripts/experimental_trident_mesh.sh smoke-accounts
 #   ./scripts/experimental_trident_mesh.sh smoke-ibd
+#   ./scripts/experimental_trident_mesh.sh smoke-accounts-confirm
 #   ./scripts/experimental_trident_mesh.sh smoke-finality
-#
-# Build first (this host may lack libstdc++ / rocksdb):
-#   cargo build -p agora-node --no-default-features -p agora-dns-seeder
-#   cargo build -p agora-miner-sidecar --no-default-features
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -31,10 +36,24 @@ SEEDER_URL="${AGORA_DNS_SEEDER:-http://127.0.0.1:18082}"
 SEEDER_BIND="${AGORA_SEEDER_BIND:-127.0.0.1:18082}"
 LISTEN_A="${AGORA_LISTEN_A:-/ip4/127.0.0.1/tcp/16121}"
 LISTEN_B="${AGORA_LISTEN_B:-/ip4/127.0.0.1/tcp/16122}"
-SMOKE_TIMEOUT_SECS="${AGORA_SMOKE_TIMEOUT_SECS:-180}"
-SMOKE_IBD_BLOCKS="${AGORA_SMOKE_IBD_BLOCKS:-1}"
+SMOKE_TIMEOUT_SECS="${AGORA_SMOKE_TIMEOUT_SECS:-300}"
+# Artifact pow_work_threshold is 8; mine past that so dual-PoS can finalize.
+DEFAULT_IBD_BLOCKS="$(python3 - "$ARTIFACT" <<'PY'
+import json, sys
+path = sys.argv[1]
+try:
+    art = json.load(open(path))
+    thr = int((art.get("finality") or {}).get("pow_work_threshold") or 8)
+except Exception:
+    thr = 8
+print(max(thr + 2, 10))
+PY
+)"
+SMOKE_IBD_BLOCKS="${AGORA_SMOKE_IBD_BLOCKS:-$DEFAULT_IBD_BLOCKS}"
 # Experimental generated TLT allocation (secret 0xa3 repeating).
 TLT_MINER="agoratest1e2eqe8pw7w094srjmulracnh7qn8xz9k4z8234"
+ALLOW_SHA256_FALLBACK="${AGORA_ALLOW_SHA256_FALLBACK:-0}"
+LOG_DIR="${AGORA_MESH_LOG_DIR:-$ROOT/data/experimental-trident-logs}"
 
 run_bin() {
   local pkg="$1"
@@ -43,7 +62,7 @@ run_bin() {
     echo "exec $bin"
     exec "$bin"
   fi
-  echo "error: missing $bin — cargo build -p ${pkg/agora-miner/agora-miner-sidecar} --no-default-features" >&2
+  echo "error: missing $bin — run: ./scripts/experimental_trident_mesh.sh build" >&2
   exit 1
 }
 
@@ -55,7 +74,7 @@ run_bin_fg() {
     "$bin"
     return $?
   fi
-  echo "error: missing $bin" >&2
+  echo "error: missing $bin — run: ./scripts/experimental_trident_mesh.sh build" >&2
   return 1
 }
 
@@ -98,6 +117,42 @@ require_health() {
   fi
 }
 
+require_npm() {
+  if [[ ! -d "$ROOT/apps/shared/node_modules/@noble/secp256k1" ]]; then
+    (cd "$ROOT/apps/shared" && npm install --silent)
+  fi
+}
+
+assert_rocksdb_datadir() {
+  local data="$1"
+  local name="$2"
+  if [[ -d "$data/portable" ]]; then
+    if [[ "$ALLOW_SHA256_FALLBACK" == "1" ]]; then
+      echo "warn: $name uses portable store (SHA-256 / --no-default-features); does not close M1"
+      return 0
+    fi
+    echo "error: $name has portable/ datadir — rebuild with default features (rocksdb+randomx)" >&2
+    return 1
+  fi
+  if [[ ! -f "$data/CURRENT" ]]; then
+    echo "error: $name missing RocksDB CURRENT marker under $data" >&2
+    return 1
+  fi
+  echo "rocksdb OK — $name"
+}
+
+assert_m1_backend() {
+  require_health "$RPC_A" "node-a"
+  assert_rocksdb_datadir "$DATA_A" "node-a"
+  if [[ -d "$DATA_B" ]]; then
+    require_health "$RPC_B" "node-b"
+    assert_rocksdb_datadir "$DATA_B" "node-b"
+  fi
+  require_npm
+  export AGORA_RPC_A="$RPC_A" AGORA_RPC_B="$RPC_B" AGORA_ALLOW_SHA256_FALLBACK="$ALLOW_SHA256_FALLBACK"
+  node --experimental-strip-types "$ROOT/scripts/experimental_trident_smoke.mjs" assert-backend
+}
+
 wait_tips_converge() {
   local label="$1"
   local deadline=$((SECONDS + SMOKE_TIMEOUT_SECS))
@@ -134,14 +189,114 @@ Experimental Trident local mesh
   node-a     DATA=$DATA_A  LISTEN=$LISTEN_A  RPC=$RPC_A
   node-b     DATA=$DATA_B  LISTEN=$LISTEN_B  RPC=$RPC_B
   seeder     $SEEDER_BIND
+  ibd_blocks = $SMOKE_IBD_BLOCKS (pow_work_threshold-aware)
   AGORA_GENESIS_FILE is unset (v2 loader off)
 
+M1 closing path:
+  cargo build -p agora-node -p agora-dns-seeder -p agora-miner-sidecar
+  (default features = rocksdb + randomx)
+  ./scripts/experimental_trident_mesh.sh smoke-all
+
+Lab-only fallback (does NOT close M1):
+  cargo build -p agora-node --no-default-features -p agora-dns-seeder
+  cargo build -p agora-miner-sidecar --no-default-features
+  AGORA_ALLOW_SHA256_FALLBACK=1 ./scripts/experimental_trident_mesh.sh …
+
 Honest limits:
-  --no-default-features node uses portable \$AGORA_DATA/portable/state.bin
-  + SHA-256 RandomX fallback unless agora-node was built with
-  rocksdb+randomx (needs libstdc++). Not RocksDB.
   Not ceremony-final. Not Public testnet. Not mainnet.
 EOF
+}
+
+build_default() {
+  if [[ "$ALLOW_SHA256_FALLBACK" == "1" ]]; then
+    echo "Building --no-default-features (lab fallback; does not close M1)"
+    cargo build -p agora-node --no-default-features -p agora-dns-seeder
+    cargo build -p agora-miner-sidecar --no-default-features
+  else
+    echo "Building default features (RandomX + RocksDB) for M1"
+    export LIBCLANG_PATH="${LIBCLANG_PATH:-$(dirname "$(find /usr/lib -name 'libclang.so*' 2>/dev/null | head -1)")}"
+    echo "LIBCLANG_PATH=${LIBCLANG_PATH:-unset}"
+    cargo build -p agora-node -p agora-dns-seeder -p agora-miner-sidecar
+  fi
+  # Refuse a silent SHA-256 miner when M1 is claimed.
+  if [[ "$ALLOW_SHA256_FALLBACK" != "1" ]]; then
+    if strings "$ROOT/target/debug/agora-miner" 2>/dev/null | grep -q 'SHA-256 RandomX-fallback loop'; then
+      if ! strings "$ROOT/target/debug/agora-miner" 2>/dev/null | grep -q 'agora-miner: RandomX loop'; then
+        echo "error: agora-miner looks like SHA-256 fallback; rebuild with default features" >&2
+        exit 1
+      fi
+    fi
+  fi
+  echo "build OK"
+}
+
+stop_mesh_pids() {
+  local pidfile="$LOG_DIR/pids"
+  if [[ -f "$pidfile" ]]; then
+    while read -r pid; do
+      if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+        kill "$pid" 2>/dev/null || true
+        wait "$pid" 2>/dev/null || true
+      fi
+    done <"$pidfile"
+    rm -f "$pidfile"
+  fi
+}
+
+start_bg() {
+  local name="$1"
+  shift
+  mkdir -p "$LOG_DIR"
+  local log="$LOG_DIR/$name.log"
+  "$@" >"$log" 2>&1 &
+  local pid=$!
+  echo "$pid" >>"$LOG_DIR/pids"
+  echo "started $name pid=$pid log=$log"
+}
+
+peer_id_of() {
+  local url="$1"
+  rpc_call "$url" "agora_getNodeInfo" | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["peer_id"])'
+}
+
+smoke_all() {
+  build_default
+  stop_mesh_pids
+  echo "Removing $DATA_A and $DATA_B"
+  rm -rf "$DATA_A" "$DATA_B"
+  mkdir -p "$LOG_DIR"
+  : >"$LOG_DIR/pids"
+
+  start_bg seeder "$0" seeder
+  sleep 1
+  start_bg node-a "$0" node-a
+
+  local deadline=$((SECONDS + SMOKE_TIMEOUT_SECS))
+  while (( SECONDS < deadline )); do
+    if curl -sS --connect-timeout 1 "${RPC_A%/rpc}/health" 2>/dev/null | grep -q ok; then
+      break
+    fi
+    sleep 1
+  done
+  require_health "$RPC_A" "node-a"
+  local peer
+  peer="$(peer_id_of "$RPC_A")"
+  echo "node-a peer_id=$peer"
+  export AGORA_BOOTSTRAP="/ip4/127.0.0.1/tcp/16121/p2p/$peer"
+  start_bg node-b "$0" node-b
+  unset AGORA_BOOTSTRAP || true
+
+  "$0" wait-peers
+  assert_m1_backend
+  "$0" smoke-tx
+  "$0" smoke-accounts
+  "$0" smoke-ibd
+  "$0" smoke-accounts-confirm
+  "$0" smoke-finality
+  echo
+  echo "M1 Experimental mesh smoke GREEN (RandomX+RocksDB dual-PoS finalize)"
+  echo "Maturity remains Experimental — not Public testnet."
+  stop_mesh_pids
 }
 
 cmd="${1:-help}"
@@ -149,7 +304,11 @@ case "$cmd" in
   help|-h|--help|"")
     print_env
     ;;
+  build)
+    build_default
+    ;;
   wipe)
+    stop_mesh_pids || true
     echo "Removing $DATA_A and $DATA_B"
     rm -rf "$DATA_A" "$DATA_B"
     ;;
@@ -167,8 +326,6 @@ case "$cmd" in
     export AGORA_SEEDER_REFRESH_SECS="${AGORA_SEEDER_REFRESH_SECS:-5}"
     export AGORA_RPC_ALLOW_FUND=0
     export AGORA_ARCHIVAL=1
-    # Keep an explicit bootstrap if the caller set one (avoids first-boot
-    # simultaneous-dial Noise failures against a just-started peer).
     if [[ -z "${AGORA_BOOTSTRAP:-}" ]]; then
       unset AGORA_BOOTSTRAP || true
     fi
@@ -221,26 +378,55 @@ case "$cmd" in
     exit 1
     ;;
   smoke-tx)
-    require_health "$RPC_A" "node-a"
-    require_health "$RPC_B" "node-b"
-    if [[ ! -d "$ROOT/apps/shared/node_modules/@noble/secp256k1" ]]; then
-      (cd "$ROOT/apps/shared" && npm install --silent)
-    fi
+    assert_m1_backend
     export AGORA_RPC_A="$RPC_A"
     export AGORA_RPC_B="$RPC_B"
     export AGORA_SMOKE_TIMEOUT_SECS="$SMOKE_TIMEOUT_SECS"
     node --experimental-strip-types "$ROOT/scripts/experimental_trident_smoke.mjs" tx
     ;;
+  smoke-accounts)
+    assert_m1_backend
+    export AGORA_RPC_A="$RPC_A"
+    export AGORA_RPC_B="$RPC_B"
+    export AGORA_SMOKE_TIMEOUT_SECS="$SMOKE_TIMEOUT_SECS"
+    node --experimental-strip-types "$ROOT/scripts/experimental_trident_smoke.mjs" accounts
+    ;;
+  smoke-accounts-confirm)
+    assert_m1_backend
+    export AGORA_RPC_A="$RPC_A"
+    export AGORA_RPC_B="$RPC_B"
+    node --experimental-strip-types "$ROOT/scripts/experimental_trident_smoke.mjs" accounts-confirm
+    ;;
   smoke-ibd)
-    require_health "$RPC_A" "node-a"
-    require_health "$RPC_B" "node-b"
+    assert_m1_backend
     before_a="$(tips_fingerprint "$RPC_A")"
     echo "before A tips: $before_a"
-    echo "Mining $SMOKE_IBD_BLOCKS Experimental block(s) on node-a…"
+    echo "Mining $SMOKE_IBD_BLOCKS Experimental RandomX block(s) on node-a…"
     export AGORA_RPC_URL="$RPC_A"
     export AGORA_MINE_MAX_BLOCKS="$SMOKE_IBD_BLOCKS"
     export AGORA_MINE_POLL_MS="${AGORA_MINE_POLL_MS:-200}"
-    run_bin_fg agora-miner
+    # Capture miner banner to refuse silent SHA-256 fallback on the M1 path.
+    miner_log="$(mktemp)"
+    set +e
+    run_bin_fg agora-miner >"$miner_log" 2>&1
+    miner_rc=$?
+    set -e
+    cat "$miner_log"
+    if [[ "$ALLOW_SHA256_FALLBACK" != "1" ]] && grep -q 'SHA-256 RandomX-fallback' "$miner_log"; then
+      rm -f "$miner_log"
+      echo "error: miner used SHA-256 RandomX-fallback; rebuild with default features (does not close M1)" >&2
+      exit 1
+    fi
+    if [[ "$ALLOW_SHA256_FALLBACK" != "1" ]] && ! grep -q 'RandomX loop' "$miner_log"; then
+      rm -f "$miner_log"
+      echo "error: miner did not print RandomX loop banner; rebuild with default features" >&2
+      exit 1
+    fi
+    rm -f "$miner_log"
+    if [[ "$miner_rc" -ne 0 ]]; then
+      echo "error: miner exited $miner_rc" >&2
+      exit "$miner_rc"
+    fi
     deadline=$((SECONDS + SMOKE_TIMEOUT_SECS))
     after_a=""
     while (( SECONDS < deadline )); do
@@ -258,14 +444,18 @@ case "$cmd" in
     wait_tips_converge "Experimental IBD" || exit 1
     ;;
   smoke-finality)
-    require_health "$RPC_A" "node-a"
-    require_health "$RPC_B" "node-b"
-    if [[ ! -d "$ROOT/apps/shared/node_modules/@noble/secp256k1" ]]; then
-      (cd "$ROOT/apps/shared" && npm install --silent)
-    fi
+    assert_m1_backend
     export AGORA_RPC_A="$RPC_A"
     export AGORA_RPC_B="$RPC_B"
+    export AGORA_SMOKE_TIMEOUT_SECS="$SMOKE_TIMEOUT_SECS"
     node --experimental-strip-types "$ROOT/scripts/experimental_trident_smoke.mjs" finality
+    ;;
+  smoke-all|m1)
+    smoke_all
+    ;;
+  stop)
+    stop_mesh_pids
+    echo "stopped background mesh pids"
     ;;
   *)
     echo "Unknown command: $cmd" >&2

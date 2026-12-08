@@ -148,6 +148,12 @@ jobs:
           cargo build -p agora-node -p agora-miner-sidecar -p agora-dns-seeder
           python3 scripts/trident_multinode_crash.py --timeout 120
 
+      - name: Experimental Trident M1 mesh (RandomX+RocksDB dual-PoS)
+        run: |
+          export LIBCLANG_PATH="$(dirname "$(find /usr/lib -name 'libclang.so*' 2>/dev/null | head -1)")"
+          export AGORA_SMOKE_TIMEOUT_SECS=600
+          ./scripts/experimental_trident_mesh.sh smoke-all
+
       - name: Bound signing vectors (Rust + TypeScript)
         run: |
           cargo test -p agora-crypto bound_signing_vector

@@ -75,6 +75,20 @@ Miner proposes; OVL+DRC attest; checkpoint finalizes; wallet sends three assets;
 OVL gas spend; DRC typed merchant/payment-state operations without VM routing;
 governance after timelock; grant milestone payment; multi-node convergence.
 
+### Experimental Trident M1 mesh (RandomX + RocksDB)
+
+Operator-reproducible dual-PoS finalize under **default features** (not the
+SHA-256 / `--no-default-features` lab fallback):
+
+```bash
+./scripts/experimental_trident_mesh.sh smoke-all
+```
+
+Covers TLT spend gossip, OVL/DRC account-lane submit + confirmation after
+RandomX mine past artifact `pow_work_threshold`, and OVL+DRC checkpoint
+finality on two RocksDB nodes. Green smoke strengthens **Experimental**
+maturity only — it does not declare Public testnet.
+
 ### Automated multi-node crash smoke
 
 `scripts/trident_multinode_crash.py` runs prebuilt node, RandomX miner, and DNS
