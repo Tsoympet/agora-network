@@ -32,7 +32,7 @@
 
 See [`docs/architecture/TRIDENT_L1.md`](docs/architecture/TRIDENT_L1.md) and [`docs/assets/NATIVE_ASSETS.md`](docs/assets/NATIVE_ASSETS.md).
 
-> **Status / maturity:** Trident is in **design freeze + Phase 1 implementation**. Current `main` still runs **TLT-only L1 UTXO** plus an in-process `agora-layers` lab stack for historical OVL/DRC prototypes — **not** a deployed multi-chain network. OVL is **not** Ethereum-equivalent; DRC is **not** XRPL-equivalent. **Mainnet is not frozen** — `AGORA_NETWORK=mainnet` refuses to boot. Do not use “role-complete” as a readiness claim; use the maturity levels in the Trident docs.
+> **Status / maturity:** Overall Trident L1 is **Experimental**. TLT UTXO/RandomX/GHOSTDAG on frozen genesis v2 is **Multi-node devnet**. OVL/DRC accounts, staking, dual-PoS finality, typed DRC payments, and OVL execution are wired on one BlockDAG but **not** Public testnet (v3 draft remains UNFROZEN). Historical `agora-layers` is a lab harness — **not** a deployed multi-chain network. OVL is **not** Ethereum-equivalent; DRC is **not** XRPL-equivalent. **Mainnet is not frozen** — `AGORA_NETWORK=mainnet` refuses to boot. Follow [`AGORA_MASTER_EXECUTION_ROADMAP.md`](AGORA_MASTER_EXECUTION_ROADMAP.md). Do not use “role-complete”; use the maturity levels in the Trident docs.
 
 DRC has no VM, bytecode, deploy/call, Hook, or contract-facing API. Its escrow,
 Checks, payment channels, trust lines, issued assets and controls, multisign,
