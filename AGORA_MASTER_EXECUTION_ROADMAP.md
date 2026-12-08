@@ -54,7 +54,7 @@ while earlier gates are open.
 
 | # | Milestone | Exit criteria | Maturity after |
 | --- | --- | --- | --- |
-| **M1** | Trident Experimental mesh hardening | `scripts/experimental_trident_mesh.sh` green with default-features RandomX+RocksDB (or documented host blocker); dual-PoS finalize after artifact `pow_work_threshold`; smoke covers TLT spend + OVL/DRC account path + checkpoint attest | Stronger **Experimental** (operator-reproducible) |
+| **M1** | Trident Experimental mesh hardening | **Required:** `scripts/experimental_trident_mesh.sh` green with **default-features RandomX+RocksDB** (not `--no-default-features` / SHA-256 fallback / portable store). Dual-PoS must finalize after the artifact `pow_work_threshold`. Smoke must cover TLT spend + OVL/DRC account path + checkpoint attest. Documenting a host linker/`libstdc++`/`rust-randomx` blocker is ops notes only — it does **not** close M1 | Stronger **Experimental** (operator-reproducible RandomX mesh) |
 | **M2** | Ceremony-ready Trident testnet freeze | Replace UNFROZEN draft placeholders; `genesis trident verify --mode freeze-ready` passes on the ceremony artifact; `compose_trident_state_root` equals live `TridentHeader.state_root`; new `chain_id` / fingerprint documented | Freeze-ready artifact (still not Public testnet until ops declare) |
 | **M3** | Public Trident testnet declaration | Frozen genesis in default ops path; seeder + faucet + runbook; RandomX multi-node IBD + finality; no mint RPCs on shared net; maturity label upgraded only when declared | **Public testnet** |
 
@@ -130,7 +130,7 @@ schema 22). Checkboxes: **done** = in-tree and wired enough to exercise;
 - [x] Finality = PoW work threshold ∧ ≥⅔ OVL ∧ ≥⅔ DRC (no price oracle)
 - [x] Equivocation evidence hooks
 - [x] Local Experimental mesh recorded finalize (see ops doc)
-- [ ] Operator-reproducible RandomX+RocksDB dual-PoS mesh as default smoke (**M1**)
+- [ ] Operator-reproducible **default-features** RandomX+RocksDB dual-PoS mesh as default smoke (**M1**; SHA-256 fallback runs do not count)
 - [ ] Public shared mesh finality under frozen genesis (**M3**)
 
 ### Phase 4 — OVL execution + DRC payment modules — Experimental done (parity incomplete)
