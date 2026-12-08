@@ -60,8 +60,16 @@ jobs:
           --all-targets --no-default-features
           -- -D warnings
 
+      # Keep this job cmake-free. agora-consensus defaults to randomx;
+      # agora-node/miner default to rocksdb+randomx — clippy those on the
+      # Node + RandomX job (and consensus already ran --no-default-features above).
       - name: Clippy (full workspace — blocking)
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: >
+          cargo clippy --workspace --all-targets
+          --exclude agora-node
+          --exclude agora-miner-sidecar
+          --exclude agora-consensus
+          -- -D warnings
 
   deny:
     name: Dependency audit + licenses (cargo-deny)
@@ -122,6 +130,11 @@ jobs:
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
+
+      - name: Clippy agora-node (default features)
+        run: |
+          export LIBCLANG_PATH="$(dirname "$(find /usr/lib -name 'libclang.so*' 2>/dev/null | head -1)")"
+          cargo clippy -p agora-node -p agora-miner-sidecar --all-targets -- -D warnings
 
       - name: Test agora-node HTTP auth + multi-block IBD + RandomX
         run: |
