@@ -1,11 +1,12 @@
 # Agora Trident L1
 
-**Maturity:** Scaffold (architecture approved for implementation).  
+**Maturity:** Architecture approved; live implementation **Experimental** overall
+(see [`../../AGORA_MASTER_EXECUTION_ROADMAP.md`](../../AGORA_MASTER_EXECUTION_ROADMAP.md)).  
 **Not** public-testnet ready. **Not** mainnet ready.
 
 Agora Trident L1 is a single hybrid Layer 1 BlockDAG with three protocol-native assets and a community ecosystem. It replaces the layered assumption that OVL exists only on L2 and DRC only on L3.
 
-For the Phase 0 audit, gap analysis, impact map, PR sequence, and risk register see [`TRIDENT_PHASE0_AUDIT.md`](TRIDENT_PHASE0_AUDIT.md). For a live-code unfinished/unwired inventory see [`TRIDENT_REPO_AUDIT.md`](TRIDENT_REPO_AUDIT.md).
+For the Phase 0 audit, gap analysis, impact map, PR sequence, and risk register see [`TRIDENT_PHASE0_AUDIT.md`](TRIDENT_PHASE0_AUDIT.md). For a live-code unfinished/unwired inventory see [`TRIDENT_REPO_AUDIT.md`](TRIDENT_REPO_AUDIT.md). Execution order: [`../../AGORA_MASTER_EXECUTION_ROADMAP.md`](../../AGORA_MASTER_EXECUTION_ROADMAP.md).
 
 ---
 
@@ -108,12 +109,12 @@ See [`../core/drc-fee-burning.md`](../core/drc-fee-burning.md).
 
 | Module | Purpose | Early maturity |
 | --- | --- | --- |
-| Agora Hubs | Geographic/specialist communities + treasuries | Scaffold |
-| Agora Passport | Non-transferable contribution attestations | Scaffold |
-| Agora Assembly | OVL Technical / DRC Community / Ecclesia / miner signaling | Scaffold → Experimental |
-| Treasuries | TLT Security / OVL Builder / DRC Community | Scaffold |
-| Grants & Missions | Micro, milestone, bounty, retro | Scaffold |
-| Merchant Network | Payments UX over native DRC | Scaffold |
+| Agora Hubs | Geographic/specialist communities + treasuries | Experimental (signed registration lane) |
+| Agora Passport | Non-transferable contribution attestations | Experimental (signed attestation lane) |
+| Agora Assembly | OVL Technical / DRC Community / Ecclesia / miner signaling | Experimental admin civic RPC; on-chain civic votes not done |
+| Treasuries | TLT Security / OVL Builder / DRC Community | Experimental (debit-only disbursement lane) |
+| Grants & Missions | Micro, milestone, bounty, retro | Experimental (signed registration lanes) |
+| Merchant Network | Payments UX over native DRC | Scaffold (wallet builders exist; merchant product UX not) |
 
 Docs under [`../community/`](../community/) and [`../governance/AGORA_CONSTITUTION.md`](../governance/AGORA_CONSTITUTION.md).
 
@@ -150,30 +151,19 @@ Do **not** use “role-complete” as a substitute for the above.
 | 6 | Migration tooling + layer retirement docs |
 | 7 | Devnet / testnet preparation |
 
-Genesis-loader prerequisite status: the integrated runtime can now stage and
-commit genesis storage atomically and can derive all representable runtime
-policy through one freeze-gated conversion. The bounded Block 0 prerequisite
-now includes a versioned Borsh manifest (v3 preserves the v2 chain/network
-binding and adds ceremony-selected validator commission and metadata
-commitments), a lossless Meta envelope, and fail-closed overlay verification
-before any durable candidate write. A separate domain- and version-gated
-Trident header now commits the Block 0/body/state/policy/version identities
-offline without changing frozen v2 bytes. It still does not materialize live
-balances or provide a node loader entry point. A versioned Borsh datadir
-identity now binds the chain, artifact, policy, Block 0 commitment, state root,
-network fingerprint, and available header identity/hash in the same atomic
-candidate batch. Legacy/v2 startup rejects that marker before libp2p identity
-access, networking, or RPC; future Trident startup has an exact expected-byte
-verification API at the same boundary.
+Genesis-loader status: freeze-ready v3 artifacts can be materialized into live
+Block 0 UTXO/account/treasury/validator state. `compose_trident_state_root`
+must equal the live `TridentHeader` state root before commit.
+`AGORA_TRIDENT_GENESIS_FILE` / `agora-node genesis trident materialize` boot
+that datadir; `AGORA_GENESIS_FILE` stays v2-only. Do not combine the two env
+vars. The checked-in public draft (`agora-trident-testnet-1`) remains
+**UNFROZEN** and must fail freeze-ready. An Experimental freeze-ready artifact
+exists for local/devnet boots only and does **not** declare Public testnet.
+`TridentHeader` stays off the gossip wire (vertices keep `BlockHeader` ids).
+See [`../core/block-zero.md`](../core/block-zero.md) and the master roadmap.
 
-A Trident v3 node loader remains blocked on the concrete body/PoW rules,
-lossless atomic mappings for UTXOs, accounts, treasury controls, vesting locks,
-validator runtime records and initial finality, and equality between the
-materialized live-state root and header. Networking and RPC must remain
-disabled for v3 until that live-state invariant and explicit runtime gates exist.
-See [`../core/block-zero.md`](../core/block-zero.md).
-
-PR sequence: [`TRIDENT_PHASE0_AUDIT.md`](TRIDENT_PHASE0_AUDIT.md) §8.
+PR sequence (design intent): [`TRIDENT_PHASE0_AUDIT.md`](TRIDENT_PHASE0_AUDIT.md) §8.
+Live done/not-done tracking: [`../../AGORA_MASTER_EXECUTION_ROADMAP.md`](../../AGORA_MASTER_EXECUTION_ROADMAP.md).
 
 ---
 

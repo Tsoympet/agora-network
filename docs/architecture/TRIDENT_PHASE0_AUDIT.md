@@ -5,6 +5,11 @@
 **Date:** 2026-08-06  
 **Maturity of this document:** Scaffold / design approval — **not** mainnet ready.
 
+> **Live execution status:** §1 below is a historical snapshot of pre-Trident
+> `main`. For done/not-done and the followable sequence, use
+> [`../../AGORA_MASTER_EXECUTION_ROADMAP.md`](../../AGORA_MASTER_EXECUTION_ROADMAP.md)
+> and [`TRIDENT_REPO_AUDIT.md`](TRIDENT_REPO_AUDIT.md).
+
 ---
 
 ## 1. Current repository audit
