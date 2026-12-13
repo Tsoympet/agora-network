@@ -1,17 +1,22 @@
 # Multi-host-friendly local stack (loopback by default).
-# Usage:
+# Usage (Public Trident testnet — M3 default ops):
 #   docker compose up --build seeder node-a
 #   docker compose run --rm miner
+#   docker compose up faucet
 #
 # For a second peer on the same compose network:
 #   docker compose up node-b
 #
-# Default services boot frozen v2 TLT (AGORA_GENESIS_FILE). They are not
-# Trident v3 and never finalize (no OVL/DRC genesis validators).
+# Default services boot ceremony-frozen Trident
+# (`docs/genesis/trident.testnet.genesis.json`, chain_id agora-trident-testnet-1).
+# Mint RPC stays off; faucet uses treasury spends from the ceremony TLT key.
 #
-# Experimental public-testnet profile (generated keys, not ceremony-final,
-# not mainnet). Unsets the v2 genesis file so only AGORA_TRIDENT_GENESIS_FILE
-# is set:
+# Historical frozen v2 TLT (never finalizes):
+#   docker compose --profile legacy-v2 up --build seeder legacy-node-a
+#
+# Experimental public-testnet profile (generated keys, distinct chain_id,
+# not ceremony-final, not mainnet). Unsets the v2 genesis file so only
+# AGORA_TRIDENT_GENESIS_FILE is set:
 #   docker compose --profile experimental-trident up --build seeder experimental-trident-a
 
 services:
@@ -30,10 +35,11 @@ services:
       AGORA_DATA: /data
       AGORA_RPC_BIND: 0.0.0.0:8545
       AGORA_RPC_ALLOW_PUBLIC_BIND: "1"
-      AGORA_RPC_ALLOW_FUND: "1"
       AGORA_LISTEN: /ip4/0.0.0.0/tcp/16111
       AGORA_DNS_SEEDER: http://seeder:18080
-      AGORA_GENESIS_FILE: /agora/genesis/testnet.genesis.json
+      AGORA_GENESIS_FILE: ""
+      AGORA_TRIDENT_GENESIS_FILE: /agora/genesis/trident.testnet.genesis.json
+      AGORA_MINER_ADDRESS: agoratest19vjhx2cxkdt8305y0l28vuaa99gv2sfgaxsafd
       AGORA_ARCHIVAL: "1"
     volumes:
       - node-a-data:/data
@@ -52,7 +58,9 @@ services:
       AGORA_RPC_ALLOW_PUBLIC_BIND: "1"
       AGORA_LISTEN: /ip4/0.0.0.0/tcp/16112
       AGORA_DNS_SEEDER: http://seeder:18080
-      AGORA_GENESIS_FILE: /agora/genesis/testnet.genesis.json
+      AGORA_GENESIS_FILE: ""
+      AGORA_TRIDENT_GENESIS_FILE: /agora/genesis/trident.testnet.genesis.json
+      AGORA_MINER_ADDRESS: agoratest19vjhx2cxkdt8305y0l28vuaa99gv2sfgaxsafd
     volumes:
       - node-b-data:/data
     ports:
@@ -67,6 +75,10 @@ services:
     environment:
       AGORA_FAUCET_BIND: 0.0.0.0:18081
       AGORA_RPC_URL: http://node-a:8545/rpc
+      AGORA_FAUCET_MODE: treasury
+      # Ceremony-owned TLT operator secret (see docs/genesis/ceremony-testnet.operator-secrets.json).
+      # Override via env for deployments; do not use retired 0xb3 lab fill.
+      AGORA_FAUCET_SECRET_HEX: "${AGORA_FAUCET_SECRET_HEX:-e5baeb128533a6d5ec78a68ccfeb0eab193f763e40e3415a09e37429e9869658}"
       AGORA_FAUCET_COOLDOWN_SECS: "60"
       AGORA_FAUCET_MAX_TOTAL: "100000000000"
     ports:
@@ -84,6 +96,46 @@ services:
     depends_on:
       - node-a
     profiles: ["mine"]
+
+  legacy-node-a:
+    build: .
+    profiles: ["legacy-v2"]
+    environment:
+      AGORA_NETWORK: testnet
+      AGORA_DATA: /data
+      AGORA_RPC_BIND: 0.0.0.0:8545
+      AGORA_RPC_ALLOW_PUBLIC_BIND: "1"
+      AGORA_RPC_ALLOW_FUND: "1"
+      AGORA_LISTEN: /ip4/0.0.0.0/tcp/16111
+      AGORA_DNS_SEEDER: http://seeder:18080
+      AGORA_GENESIS_FILE: /agora/genesis/testnet.genesis.json
+      AGORA_ARCHIVAL: "1"
+    volumes:
+      - legacy-node-a-data:/data
+    ports:
+      - "8645:8545"
+      - "16211:16111"
+    depends_on:
+      - seeder
+
+  legacy-node-b:
+    build: .
+    profiles: ["legacy-v2"]
+    environment:
+      AGORA_NETWORK: testnet
+      AGORA_DATA: /data
+      AGORA_RPC_BIND: 0.0.0.0:8546
+      AGORA_RPC_ALLOW_PUBLIC_BIND: "1"
+      AGORA_LISTEN: /ip4/0.0.0.0/tcp/16112
+      AGORA_DNS_SEEDER: http://seeder:18080
+      AGORA_GENESIS_FILE: /agora/genesis/testnet.genesis.json
+    volumes:
+      - legacy-node-b-data:/data
+    ports:
+      - "8646:8546"
+      - "16212:16112"
+    depends_on:
+      - seeder
 
   experimental-trident-a:
     build: .
@@ -129,5 +181,7 @@ services:
 volumes:
   node-a-data:
   node-b-data:
+  legacy-node-a-data:
+  legacy-node-b-data:
   experimental-trident-a-data:
   experimental-trident-b-data:

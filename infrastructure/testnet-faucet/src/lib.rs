@@ -7,5 +7,7 @@ pub mod node_rpc;
 mod treasury;
 
 pub use error::{FaucetError, Result};
-pub use faucet::{FaucetConfig, FaucetService, FundingTarget, TESTNET_TREASURY_MNEMONIC};
+pub use faucet::{
+    FaucetConfig, FaucetService, FundingTarget, TreasurySigner, TESTNET_TREASURY_MNEMONIC,
+};
 pub use http::serve;

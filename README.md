@@ -32,7 +32,7 @@
 
 See [`docs/architecture/TRIDENT_L1.md`](docs/architecture/TRIDENT_L1.md) and [`docs/assets/NATIVE_ASSETS.md`](docs/assets/NATIVE_ASSETS.md).
 
-> **Status / maturity:** Overall Trident L1 is **Experimental**. TLT UTXO/RandomX/GHOSTDAG on frozen genesis v2 is **Multi-node devnet**. OVL/DRC accounts, staking, dual-PoS finality, typed DRC payments, and OVL execution are wired on one BlockDAG but **not** Public testnet (v3 draft remains UNFROZEN). Historical `agora-layers` is a lab harness — **not** a deployed multi-chain network. OVL is **not** Ethereum-equivalent; DRC is **not** XRPL-equivalent. **Mainnet is not frozen** — `AGORA_NETWORK=mainnet` refuses to boot. Follow [`AGORA_MASTER_EXECUTION_ROADMAP.md`](AGORA_MASTER_EXECUTION_ROADMAP.md). Do not use “role-complete”; use the maturity levels in the Trident docs.
+> **Status / maturity:** Overall Trident L1 is **Public testnet** (`agora-trident-testnet-1` ceremony genesis in default ops; M3). TLT UTXO/RandomX/GHOSTDAG on frozen genesis v2 remains available via the `legacy-v2` compose profile (**Multi-node devnet**). The v3 draft stays UNFROZEN (fail-closed). Historical `agora-layers` is a lab harness — **not** a deployed multi-chain network. OVL is **not** Ethereum-equivalent; DRC is **not** XRPL-equivalent. **Mainnet is not frozen** — `AGORA_NETWORK=mainnet` refuses to boot. Follow [`AGORA_MASTER_EXECUTION_ROADMAP.md`](AGORA_MASTER_EXECUTION_ROADMAP.md). Do not use “role-complete”; use the maturity levels in the Trident docs.
 
 DRC has no VM, bytecode, deploy/call, Hook, or contract-facing API. Its escrow,
 Checks, payment channels, trust lines, issued assets and controls, multisign,
@@ -115,14 +115,22 @@ cargo build -p agora-dns-seeder -p agora-node -p agora-miner-sidecar
 ```bash
 docker compose up --build seeder node-a
 docker compose run --rm miner          # RandomX sidecar
-docker compose up faucet               # capped mint faucet
+docker compose up faucet               # treasury spends (no mint RPC)
 ```
 
 See [`docs/ops/PUBLIC_TESTNET.md`](docs/ops/PUBLIC_TESTNET.md).
 
+### Public Trident mesh (M3)
+
+Default-features RandomX + RocksDB dual-PoS smoke on ceremony genesis:
+
+```bash
+./scripts/public_trident_mesh.sh prove
+```
+
 ### Experimental Trident mesh (M1)
 
-Default-features RandomX + RocksDB dual-PoS smoke (not Public testnet):
+Lab chain id (`agora-trident-experimental-testnet-1`):
 
 ```bash
 ./scripts/experimental_trident_mesh.sh smoke-all

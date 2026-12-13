@@ -1083,23 +1083,39 @@ pub fn experimental_public_testnet_artifact() -> TridentGenesisArtifact {
     artifact
 }
 
-/// Ceremony freeze candidate for public `agora-trident-testnet-1`.
+/// Ceremony-owned compressed secp256k1 public keys for `agora-trident-testnet-1`.
 ///
-/// Deterministic generated secp256k1 validators (distinct from the
-/// Experimental mesh keys). Replaces UNFROZEN draft placeholders while
-/// keeping maturity **Experimental** / freeze-ready. Does **not** declare
-/// Public testnet or mainnet. Default ops stay on frozen v2 until M3.
+/// Secrets are **not** embedded here (unlike Experimental `0xa1/0xa2/0xa3` or the
+/// retired M2 lab fill `0xb1/0xb2/0xb3`). Operator secrets live in
+/// `docs/genesis/ceremony-testnet.operator-secrets.json` for faucet/finality prove.
+const CEREMONY_OVL_PUBKEY_HEX: &str =
+    "0289f85380958d3d0be8d2538e98e310c5f60a63816bb9f5e4fd3522697ebdfa13";
+const CEREMONY_DRC_PUBKEY_HEX: &str =
+    "03c7b4e9e24419f1c90d0bc1dabc5b9b523c448d044da456086cf44f79cac101b0";
+const CEREMONY_TLT_PUBKEY_HEX: &str =
+    "034f971eee9c170110d13125d712a18da574efbdc63d3e727b40160c8a6fec977a";
+
+fn ceremony_address_from_pubkey_hex(pubkey_hex: &str, hrp: &str) -> String {
+    let raw = hex::decode(pubkey_hex).expect("ceremony pubkey hex");
+    let pubkey = parse_compressed_public_key(&raw).expect("ceremony compressed pubkey");
+    agora_crypto::address_from_pubkey(&pubkey).to_bech32_hrp(hrp)
+}
+
+/// Ceremony-frozen artifact for public `agora-trident-testnet-1`.
+///
+/// Builds from **public** ceremony key material only (no secret bytes in the
+/// builder). Maturity is **Public testnet** after M3 ops declaration. Not mainnet.
 pub fn ceremony_testnet_artifact() -> TridentGenesisArtifact {
     const DRAFT: &str = include_str!("../../../../docs/genesis/trident.testnet.genesis.draft.json");
     let mut artifact = TridentGenesisArtifact::from_json(DRAFT).expect("public draft parses");
-    artifact.maturity = "Experimental".into();
+    artifact.maturity = "Public testnet".into();
     artifact.chain_name = "Agora Trident Testnet".into();
     artifact.chain_id = CEREMONY_TESTNET_CHAIN_ID.into();
     artifact.timestamp_ms = CEREMONY_TESTNET_TIMESTAMP_MS;
     artifact.bits = Some(0);
     artifact.wallet.coin_type_status = "registered".into();
     artifact.wallet.notes =
-        "Ceremony freeze-ready BIP-44. Generated secp256k1 keys. Not Public testnet. Not mainnet."
+        "Ceremony-owned BIP-44 Public testnet. Operator secrets are not embedded in this builder."
             .into();
     artifact.governance_constitution_hash = agora_governance::constitution_v1_hash_hex();
     artifact.emergency_policy_hash =
@@ -1110,11 +1126,11 @@ pub fn ceremony_testnet_artifact() -> TridentGenesisArtifact {
     artifact.assets.ovl.genesis_allocation = 2_000_000_000;
     artifact.assets.ovl.treasury_allocation = 1_000_000_000;
     artifact.assets.ovl.emission.notes =
-        Some("Ceremony freeze-ready staking reserve. Generated keys. Never PoW minted.".into());
+        Some("Ceremony staking reserve. Public keys only in builder. Never PoW minted.".into());
     artifact.assets.drc.genesis_allocation = 2_000_000_000;
     artifact.assets.drc.treasury_allocation = 1_000_000_000;
     artifact.assets.drc.emission.notes =
-        Some("Ceremony freeze-ready staking reserve. Generated keys. Never PoW minted.".into());
+        Some("Ceremony staking reserve. Public keys only in builder. Never PoW minted.".into());
     artifact.treasuries.tlt_security.allocation = 1_000_000_000;
     artifact.treasuries.ovl_builder.allocation = 1_000_000_000;
     artifact.treasuries.drc_community.allocation = 1_000_000_000;
@@ -1122,14 +1138,10 @@ pub fn ceremony_testnet_artifact() -> TridentGenesisArtifact {
     artifact.treasuries.ovl_builder.control = "governance-v1".into();
     artifact.treasuries.drc_community.control = "governance-v1".into();
 
-    // Distinct from Experimental mesh secrets (0xa1/0xa2/0xa3).
-    let ovl = KeyPair::from_secret_bytes(&[0xb1; 32]).expect("ceremony OVL key");
-    let drc = KeyPair::from_secret_bytes(&[0xb2; 32]).expect("ceremony DRC key");
-    let tlt = KeyPair::from_secret_bytes(&[0xb3; 32]).expect("ceremony TLT key");
     let hrp = artifact.wallet.address_hrp.as_str();
-    let ovl_addr = ovl.address().to_bech32_hrp(hrp);
-    let drc_addr = drc.address().to_bech32_hrp(hrp);
-    let tlt_addr = tlt.address().to_bech32_hrp(hrp);
+    let ovl_addr = ceremony_address_from_pubkey_hex(CEREMONY_OVL_PUBKEY_HEX, hrp);
+    let drc_addr = ceremony_address_from_pubkey_hex(CEREMONY_DRC_PUBKEY_HEX, hrp);
+    let tlt_addr = ceremony_address_from_pubkey_hex(CEREMONY_TLT_PUBKEY_HEX, hrp);
     artifact.initial_allocations = vec![
         TridentInitialAllocation {
             asset: "TLT".into(),
@@ -1148,14 +1160,14 @@ pub fn ceremony_testnet_artifact() -> TridentGenesisArtifact {
         },
     ];
     let ovl_validator = TridentGenesisValidator {
-        consensus_public_key: hex::encode(ovl.public_key_bytes()),
+        consensus_public_key: CEREMONY_OVL_PUBKEY_HEX.into(),
         withdrawal_address: ovl_addr,
         self_bond: 1_000_000_000,
         commission_bps: Some(100),
         metadata_hash: Some(Hash::hash_borsh(&"agora-ceremony-ovl-validator-v1").to_hex()),
     };
     let drc_validator = TridentGenesisValidator {
-        consensus_public_key: hex::encode(drc.public_key_bytes()),
+        consensus_public_key: CEREMONY_DRC_PUBKEY_HEX.into(),
         withdrawal_address: drc_addr,
         self_bond: 1_000_000_000,
         commission_bps: Some(100),
@@ -1173,10 +1185,10 @@ pub fn ceremony_testnet_artifact() -> TridentGenesisArtifact {
         set.genesis_set = vec![validator];
     }
     artifact.notes = vec![
-        "Ceremony freeze-ready artifact for agora-trident-testnet-1.".into(),
-        "Generated secp256k1 validators and allocations. RandomX-only.".into(),
+        "Ceremony-frozen artifact for agora-trident-testnet-1 (M2 freeze + M3 ops).".into(),
+        "Ceremony-owned secp256k1 public keys only in builder (no embedded secrets). RandomX-only.".into(),
         "Dual-PoS genesis validators are present so finality can fire after the PoW work threshold.".into(),
-        "Maturity remains Experimental. Not Public testnet. Not mainnet.".into(),
+        "Maturity: Public testnet. Operator secrets are separate. Not mainnet.".into(),
     ];
     artifact.genesis_hash = artifact.consensus_identity_hash().to_hex();
     artifact.network_fingerprint = artifact.compute_network_fingerprint().to_hex();
@@ -1545,7 +1557,7 @@ mod tests {
         assert_eq!(artifact.chain_id, CEREMONY_TESTNET_CHAIN_ID);
         assert_eq!(artifact.chain_id, "agora-trident-testnet-1");
         assert_eq!(artifact.timestamp_ms, CEREMONY_TESTNET_TIMESTAMP_MS);
-        assert_eq!(artifact.maturity, "Experimental");
+        assert_eq!(artifact.maturity, "Public testnet");
         assert_eq!(artifact.bits, Some(0));
         assert_eq!(artifact.pow.algorithm, "randomx");
         assert_eq!(runtime.pow_algorithm, PowAlgorithm::RandomX);
@@ -1588,7 +1600,7 @@ mod tests {
         assert_eq!(file.network_fingerprint, builder.network_fingerprint);
         assert_eq!(file.chain_id, builder.chain_id);
         assert_eq!(file.timestamp_ms, builder.timestamp_ms);
-        assert_eq!(file.maturity, "Experimental");
+        assert_eq!(file.maturity, "Public testnet");
         assert_eq!(
             file.ovl_validators.genesis_set[0].consensus_public_key,
             builder.ovl_validators.genesis_set[0].consensus_public_key

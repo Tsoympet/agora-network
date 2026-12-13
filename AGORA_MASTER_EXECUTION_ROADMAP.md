@@ -19,15 +19,15 @@ Mainnet ready. Do not use “role-complete.”
 
 | Surface | Maturity | Notes |
 | --- | --- | --- |
-| **Overall Trident L1** | **Experimental** | Three-asset lanes wired on one BlockDAG; not Public testnet |
-| TLT UTXO + RandomX + GHOSTDAG (v2 mesh) | Multi-node devnet | Frozen testnet genesis v2; IBD / gossip / mine smokes |
-| Trident Experimental mesh (`experimental-trident`) | Experimental · Single-node / local multi-node | Freeze-ready generated artifact; dual-PoS can finalize locally |
+| **Overall Trident L1** | **Public testnet** | Ceremony genesis in default ops; RandomX multi-node IBD + dual-PoS finality proven (**M3**); not mainnet |
+| TLT UTXO + RandomX + GHOSTDAG (v2 mesh) | Multi-node devnet | Frozen testnet genesis v2 retained via `legacy-v2` profile |
+| Trident Experimental mesh (`experimental-trident`) | Experimental · local multi-node | Distinct chain id; dual-PoS can finalize locally |
 | OVL accounts / staking / execution | Experimental | Genesis-gated OVL-EVM-v1; not Ethereum-equivalent |
 | DRC payments / DEX / typed objects | Experimental | Contract-free only; not XRPL-equivalent |
-| Dual-PoS finality gadget | Experimental | PoW ∧ ≥⅔ OVL ∧ ≥⅔ DRC; independent quorums |
+| Dual-PoS finality gadget | Public testnet (local/shared mesh) | PoW ∧ ≥⅔ OVL ∧ ≥⅔ DRC; independent quorums |
 | Community / treasuries / passport / hubs | Experimental | Signed lanes; civic votes stay local-admin |
-| Ceremony freeze (`agora-trident-testnet-1`) | **Experimental** / freeze-ready | `trident.testnet.genesis.json` passes freeze-ready; live root matches `TridentHeader` (**M2**) |
-| Public Trident testnet (`agora-trident-testnet-1`) | **Not declared** | Freeze-ready ≠ Public testnet; draft stays UNFROZEN; default ops still v2 |
+| Ceremony freeze (`agora-trident-testnet-1`) | **Public testnet** | Freeze-ready + live root match (**M2**); ops declaration (**M3**) |
+| Public Trident testnet (`agora-trident-testnet-1`) | **Declared** | Default compose + seeder/faucet/runbook + `public_trident_mesh.sh prove` |
 | Mainnet | **Not bootable** | Freeze checklist incomplete |
 
 OVL and DRC are **L1-native targets already partially wired**, not a deployed
@@ -45,9 +45,9 @@ Work top-down. Do not skip to mainnet freeze or Public testnet declaration
 while earlier gates are open.
 
 1. **Keep TLT / GHOSTDAG / #76–#81 invariants green** on every PR (already done; never regress).
-2. **Close Trident hardening gaps** that still block an honest Public testnet (acceptance-aware UX, RandomX+RocksDB mesh proof, civic honesty, CI depth) — *M1 mesh proof done; other gaps remain*.
-3. **Ceremony-freeze Trident testnet genesis v3** (`agora-trident-testnet-1`) when freeze-ready checks pass — ***M2 done*** (freeze-ready artifact; not Public testnet).
-4. **Declare Public testnet** only after frozen genesis + ops + RandomX multi-node convergence — *not done* (**M3**).
+2. **Close Trident hardening gaps** (acceptance-aware UX, civic honesty, CI depth) — *M1 mesh proof done; other gaps remain*.
+3. **Ceremony-freeze Trident testnet genesis v3** (`agora-trident-testnet-1`) — ***M2 done***.
+4. **Declare Public testnet** after frozen genesis + ops + RandomX multi-node convergence — ***M3 done***.
 5. **External audit + soak** → Audited production — *not done*.
 6. **Mainnet genesis freeze** → Mainnet ready — *not done*.
 
@@ -56,8 +56,8 @@ while earlier gates are open.
 | # | Milestone | Exit criteria | Maturity after |
 | --- | --- | --- | --- |
 | **M1** | Trident Experimental mesh hardening | **Required:** `scripts/experimental_trident_mesh.sh` green with **default-features RandomX+RocksDB** (not `--no-default-features` / SHA-256 fallback / portable store). Dual-PoS must finalize after the artifact `pow_work_threshold`. Smoke must cover TLT spend + OVL/DRC account path + checkpoint attest. Documenting a host linker/`libstdc++`/`rust-randomx` blocker is ops notes only — it does **not** close M1 | Stronger **Experimental** (operator-reproducible RandomX mesh) — **closed** |
-| **M2** | Ceremony-ready Trident testnet freeze | Replace UNFROZEN draft placeholders; `genesis trident verify --mode freeze-ready` passes on the ceremony artifact; `compose_trident_state_root` equals live `TridentHeader.state_root`; `chain_id` / fingerprint documented | Freeze-ready artifact (still not Public testnet until ops declare) — **closed** |
-| **M3** | Public Trident testnet declaration | Frozen genesis in default ops path; seeder + faucet + runbook; RandomX multi-node IBD + finality; no mint RPCs on shared net; maturity label upgraded only when declared | **Public testnet** — *open* |
+| **M2** | Ceremony-ready Trident testnet freeze | Replace UNFROZEN draft placeholders; `genesis trident verify --mode freeze-ready` passes on the ceremony artifact; `compose_trident_state_root` equals live `TridentHeader.state_root`; `chain_id` / fingerprint documented | Freeze-ready artifact (ops declare in M3) — **closed** |
+| **M3** | Public Trident testnet declaration | Frozen genesis in default ops path; seeder + faucet + runbook; RandomX multi-node IBD + finality; no mint RPCs on shared net; maturity label upgraded only when declared | **Public testnet** — **closed** |
 
 ---
 
@@ -110,7 +110,7 @@ schema 22). Checkboxes: **done** = in-tree and wired enough to exercise;
 - [x] Trident fingerprint / state-transition version strings
 - [x] Genesis artifact v3 schema + draft (`docs/genesis/trident.testnet.genesis.draft.json`) — **UNFROZEN** (fail-closed gate)
 - [x] Experimental freeze-ready artifact (`trident.experimental.public-testnet.json`)
-- [x] Ceremony freeze-ready artifact (`trident.testnet.genesis.json`, `agora-trident-testnet-1`) — **M2**; maturity Experimental
+- [x] Ceremony freeze-ready artifact (`trident.testnet.genesis.json`, `agora-trident-testnet-1`) — **M2**; maturity **Public testnet** after **M3**
 - [x] Block 0 Borsh manifest, Meta envelope, `TridentHeader`, datadir identity
 - [x] Freeze-ready-only live materializer + `AGORA_TRIDENT_GENESIS_FILE` node path
 - [x] Live `compose_trident_state_root` equals `TridentHeader.state_root` on ceremony materialize (**M2**)
@@ -133,7 +133,7 @@ schema 22). Checkboxes: **done** = in-tree and wired enough to exercise;
 - [x] Equivocation evidence hooks
 - [x] Local Experimental mesh recorded finalize (see ops doc)
 - [x] Operator-reproducible **default-features** RandomX+RocksDB dual-PoS mesh as default smoke (**M1**; SHA-256 fallback runs do not count)
-- [ ] Public shared mesh finality under frozen genesis (**M3**)
+- [x] Public shared mesh finality under frozen genesis (`public_trident_mesh.sh prove`) (**M3**)
 
 ### Phase 4 — OVL execution + DRC payment modules — Experimental done (parity incomplete)
 
@@ -166,9 +166,9 @@ schema 22). Checkboxes: **done** = in-tree and wired enough to exercise;
 - [x] Experimental compose profile + `experimental_trident_mesh.sh` / smoke (**M1**)
 - [x] Ceremony freeze-ready `agora-trident-testnet-1` + live root match (`trident_ceremony_freeze.sh prove`) (**M2**)
 - [x] Schema report/migrate/reindex CLI
-- [x] OpenAPI sketch + TLS notes; faucet treasury mode for v2
-- [ ] Default ops path boots ceremony-frozen Trident testnet (**M3**)
-- [ ] Public seeder / faucet / monitoring for Trident mesh (**M3**)
+- [x] OpenAPI sketch + TLS notes; faucet treasury mode for v2 + ceremony secret hex
+- [x] Default ops path boots ceremony-frozen Trident testnet (**M3**)
+- [x] Public seeder / faucet / runbook for Trident mesh (**M3**)
 - [ ] CI: full node RandomX+RocksDB + Trident multi-node crash smoke on every merge gate that claims readiness
 - [ ] External audit + soak (Audited production)
 - [ ] Mainnet freeze checklist (`docs/governance/MAINNET_GENESIS_FREEZE.md`)
@@ -210,11 +210,14 @@ cargo test --workspace
 # Frozen v2 TLT local mesh
 ./scripts/local_testnet.sh
 
-# Experimental Trident mesh (not Public testnet)
+# Experimental Trident mesh (lab chain id)
 ./scripts/experimental_trident_mesh.sh smoke-all
 
-# M2 ceremony freeze prove (not Public testnet)
+# M2 ceremony freeze prove
 ./scripts/trident_ceremony_freeze.sh prove
+
+# M3 Public Trident mesh prove (RandomX+RocksDB dual-PoS)
+./scripts/public_trident_mesh.sh prove
 
 # Genesis gates (draft must fail freeze-ready while UNFROZEN)
 cargo run -p agora-node -- genesis trident verify \

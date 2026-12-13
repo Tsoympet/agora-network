@@ -1,10 +1,13 @@
 //! Non-mint faucet funding: signed spends from a treasury UTXO set.
 //!
-//! Replaces `agora_fundAddress` mints for public testnet. The treasury key is the
-//! BIP-44 external(0) account from `AGORA_FAUCET_MNEMONIC` (testnet premine uses
-//! the well-known `abandon … about` phrase).
+//! Replaces `agora_fundAddress` mints for public testnet. The treasury key is
+//! either:
+//! - BIP-44 external(0) from `AGORA_FAUCET_MNEMONIC` (frozen v2 premine uses
+//!   the well-known `abandon … about` phrase), or
+//! - a raw secp256k1 secret via `AGORA_FAUCET_SECRET_HEX` (Trident ceremony
+//!   TLT allocation; load from `ceremony-testnet.operator-secrets.json`).
 
-use agora_crypto::{derive_bip44, seed_from_mnemonic, sign_transaction_bound, Bip44Path};
+use agora_crypto::{derive_bip44, seed_from_mnemonic, sign_transaction_bound, Bip44Path, KeyPair};
 use agora_types::{Address, Amount, Hash, OutPoint, Transaction, TxIn, TxOut};
 use serde_json::json;
 
@@ -30,6 +33,47 @@ pub async fn drip_from_treasury(
     let seed = seed_from_mnemonic(mnemonic, "").map_err(|e| e.to_string())?;
     let kp = derive_bip44(&seed, &Bip44Path::external(0)).map_err(|e| e.to_string())?;
     let change_kp = derive_bip44(&seed, &Bip44Path::new(0, 1, 0)).map_err(|e| e.to_string())?;
+    drip_signed(rpc_url, &kp, change_kp.address(), recipient, amount).await
+}
+
+/// Same as [`drip_from_treasury`] but signs with a raw 32-byte secp256k1 secret
+/// (64 lowercase hex chars). Change returns to the same treasury address so the
+/// ceremony TLT allocation stays spendable without a BIP-44 mnemonic.
+pub async fn drip_from_secret_hex(
+    rpc_url: &str,
+    secret_hex: &str,
+    recipient: Address,
+    amount: Amount,
+) -> Result<Amount, String> {
+    let secret = parse_secret_hex(secret_hex)?;
+    let kp = KeyPair::from_secret_bytes(&secret).map_err(|e| e.to_string())?;
+    let change = kp.address();
+    drip_signed(rpc_url, &kp, change, recipient, amount).await
+}
+
+fn parse_secret_hex(secret_hex: &str) -> Result<[u8; 32], String> {
+    let hex = secret_hex.trim();
+    if hex.len() != 64 {
+        return Err(format!(
+            "AGORA_FAUCET_SECRET_HEX must be 64 hex chars, got {}",
+            hex.len()
+        ));
+    }
+    let mut out = [0u8; 32];
+    for i in 0..32 {
+        out[i] = u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16)
+            .map_err(|e| format!("bad secret hex: {e}"))?;
+    }
+    Ok(out)
+}
+
+async fn drip_signed(
+    rpc_url: &str,
+    kp: &KeyPair,
+    change_address: Address,
+    recipient: Address,
+    amount: Amount,
+) -> Result<Amount, String> {
     let treasury = kp.address();
 
     let utxos = get_utxos(rpc_url, &treasury).await?;
@@ -63,7 +107,7 @@ pub async fn drip_from_treasury(
     if change > 0 {
         outputs.push(TxOut {
             value: Amount::from_base_units(change),
-            address: change_kp.address(),
+            address: change_address,
         });
     }
 
@@ -83,7 +127,7 @@ pub async fn drip_from_treasury(
         .map(|d| d.as_millis() as u64)
         .unwrap_or(1);
     let mut tx = Transaction::unsigned(1, inputs, outputs, nonce);
-    sign_transaction_bound(&mut tx, &kp, &chain_id, &genesis).map_err(|e| e.to_string())?;
+    sign_transaction_bound(&mut tx, kp, &chain_id, &genesis).map_err(|e| e.to_string())?;
 
     submit_transaction(rpc_url, &tx).await?;
     node_rpc::get_balance(rpc_url, &recipient).await
@@ -186,6 +230,19 @@ mod tests {
         assert_eq!(
             kp.address().to_hex(),
             "ff9ec96f09eb154d038a552ecae59c50204ea9a9"
+        );
+    }
+
+    #[test]
+    fn ceremony_tlt_secret_parses_and_matches_allocation_address() {
+        // Ceremony-owned TLT secret from docs/genesis/ceremony-testnet.operator-secrets.json
+        // (not retired M2 lab fill 0xb3).
+        let secret = "e5baeb128533a6d5ec78a68ccfeb0eab193f763e40e3415a09e37429e9869658";
+        let bytes = parse_secret_hex(secret).unwrap();
+        let kp = KeyPair::from_secret_bytes(&bytes).unwrap();
+        assert_eq!(
+            kp.address().to_bech32_hrp("agoratest"),
+            "agoratest19vjhx2cxkdt8305y0l28vuaa99gv2sfgaxsafd"
         );
     }
 }

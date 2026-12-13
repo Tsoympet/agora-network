@@ -8,6 +8,8 @@
 //! - `AGORA_RPC_URL` (default `http://127.0.0.1:8545/rpc`)
 //! - `AGORA_FAUCET_MODE` — `treasury` (default, signed spends) or `mint` (lab `agora_fundAddress`)
 //! - `AGORA_FAUCET_MNEMONIC` — BIP-39 for treasury spends (default: testnet premine abandon phrase)
+//! - `AGORA_FAUCET_SECRET_HEX` — raw 32-byte secret (64 hex chars); preferred for Trident
+//!   ceremony TLT treasury (operator secrets file). When set, overrides the mnemonic.
 //! - `AGORA_RPC_TOKEN` — bearer token when the node requires auth
 
 use std::sync::Arc;
@@ -57,16 +59,27 @@ async fn main() {
             FaucetService::node(config, rpc_url)
         }
         _ => {
-            let mnemonic = std::env::var("AGORA_FAUCET_MNEMONIC")
-                .unwrap_or_else(|_| TESTNET_TREASURY_MNEMONIC.into());
-            info!(
-                drip_base_units = drip,
-                cooldown_secs = cooldown,
-                max_total = ?max_total.map(|a| a.as_base_units()),
-                %rpc_url,
-                "faucet policy → treasury signed spends (non-mint)"
-            );
-            FaucetService::treasury(config, rpc_url, mnemonic)
+            if let Ok(secret_hex) = std::env::var("AGORA_FAUCET_SECRET_HEX") {
+                info!(
+                    drip_base_units = drip,
+                    cooldown_secs = cooldown,
+                    max_total = ?max_total.map(|a| a.as_base_units()),
+                    %rpc_url,
+                    "faucet policy → ceremony secret treasury spends (non-mint)"
+                );
+                FaucetService::treasury_secret_hex(config, rpc_url, secret_hex)
+            } else {
+                let mnemonic = std::env::var("AGORA_FAUCET_MNEMONIC")
+                    .unwrap_or_else(|_| TESTNET_TREASURY_MNEMONIC.into());
+                info!(
+                    drip_base_units = drip,
+                    cooldown_secs = cooldown,
+                    max_total = ?max_total.map(|a| a.as_base_units()),
+                    %rpc_url,
+                    "faucet policy → BIP-44 mnemonic treasury spends (non-mint)"
+                );
+                FaucetService::treasury(config, rpc_url, mnemonic)
+            }
         }
     };
 

@@ -33,6 +33,15 @@ impl Default for FaucetConfig {
     }
 }
 
+/// Treasury signing material for non-mint drips.
+#[derive(Debug, Clone)]
+pub enum TreasurySigner {
+    /// BIP-44 external(0) from a BIP-39 mnemonic (frozen v2 premine path).
+    Mnemonic(String),
+    /// Raw 32-byte secp256k1 secret as 64 hex chars (Trident ceremony TLT).
+    SecretHex(String),
+}
+
 /// Where drip credits are applied.
 #[derive(Debug)]
 pub enum FundingTarget {
@@ -41,7 +50,10 @@ pub enum FundingTarget {
     /// Live `agora-node` via `agora_fundAddress` (lab mint — not for public testnet).
     Node { rpc_url: String },
     /// Live node via signed spends from a treasury UTXO (public-testnet path).
-    Treasury { rpc_url: String, mnemonic: String },
+    Treasury {
+        rpc_url: String,
+        signer: TreasurySigner,
+    },
 }
 
 /// Rate-limited faucet that credits memory, mints, or treasury spends.
@@ -80,11 +92,32 @@ impl FaucetService {
         rpc_url: impl Into<String>,
         mnemonic: impl Into<String>,
     ) -> Self {
+        Self::treasury_signer(config, rpc_url, TreasurySigner::Mnemonic(mnemonic.into()))
+    }
+
+    /// Public Trident constructor: signed spends from a raw ceremony secret.
+    pub fn treasury_secret_hex(
+        config: FaucetConfig,
+        rpc_url: impl Into<String>,
+        secret_hex: impl Into<String>,
+    ) -> Self {
+        Self::treasury_signer(
+            config,
+            rpc_url,
+            TreasurySigner::SecretHex(secret_hex.into()),
+        )
+    }
+
+    pub fn treasury_signer(
+        config: FaucetConfig,
+        rpc_url: impl Into<String>,
+        signer: TreasurySigner,
+    ) -> Self {
         Self {
             config,
             target: FundingTarget::Treasury {
                 rpc_url: rpc_url.into(),
-                mnemonic: mnemonic.into(),
+                signer,
             },
             last_drip: HashMap::new(),
             total_dispensed: Amount::ZERO,
@@ -148,11 +181,24 @@ impl FaucetService {
                     .await
                     .map_err(FaucetError::Backend)?
             }
-            FundingTarget::Treasury { rpc_url, mnemonic } => {
-                treasury::drip_from_treasury(rpc_url, mnemonic, address, self.config.drip_amount)
-                    .await
-                    .map_err(FaucetError::Backend)?
-            }
+            FundingTarget::Treasury { rpc_url, signer } => match signer {
+                TreasurySigner::Mnemonic(mnemonic) => treasury::drip_from_treasury(
+                    rpc_url,
+                    mnemonic,
+                    address,
+                    self.config.drip_amount,
+                )
+                .await
+                .map_err(FaucetError::Backend)?,
+                TreasurySigner::SecretHex(secret_hex) => treasury::drip_from_secret_hex(
+                    rpc_url,
+                    secret_hex,
+                    address,
+                    self.config.drip_amount,
+                )
+                .await
+                .map_err(FaucetError::Backend)?,
+            },
         };
 
         self.last_drip.insert(address, Instant::now());
@@ -191,5 +237,11 @@ mod tests {
             TESTNET_TREASURY_MNEMONIC,
         );
         assert!(f.is_treasury());
+        let s = FaucetService::treasury_secret_hex(
+            FaucetConfig::default(),
+            "http://127.0.0.1:8545/rpc",
+            "e5baeb128533a6d5ec78a68ccfeb0eab193f763e40e3415a09e37429e9869658",
+        );
+        assert!(s.is_treasury());
     }
 }

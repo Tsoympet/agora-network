@@ -25,13 +25,18 @@ COPY --from=builder /src/target/release/agora-dns-seeder /usr/local/bin/
 COPY --from=builder /src/target/release/agora-miner /usr/local/bin/
 COPY --from=builder /src/target/release/agora-testnet-faucet /usr/local/bin/
 COPY docs/genesis/testnet.genesis.json /agora/genesis/testnet.genesis.json
+COPY docs/genesis/trident.testnet.genesis.json /agora/genesis/trident.testnet.genesis.json
 COPY docs/genesis/trident.experimental.public-testnet.json /agora/genesis/trident.experimental.public-testnet.json
+# Default image boots ceremony-frozen Public Trident testnet (M3).
+# Clear AGORA_TRIDENT_GENESIS_FILE and set AGORA_GENESIS_FILE for legacy v2.
 ENV AGORA_NETWORK=testnet \
     AGORA_DATA=/data \
     AGORA_RPC_BIND=0.0.0.0:8545 \
     AGORA_RPC_ALLOW_PUBLIC_BIND=1 \
     AGORA_LISTEN=/ip4/0.0.0.0/tcp/16111 \
-    AGORA_GENESIS_FILE=/agora/genesis/testnet.genesis.json
+    AGORA_GENESIS_FILE= \
+    AGORA_TRIDENT_GENESIS_FILE=/agora/genesis/trident.testnet.genesis.json \
+    AGORA_MINER_ADDRESS=agoratest19vjhx2cxkdt8305y0l28vuaa99gv2sfgaxsafd
 VOLUME ["/data"]
 EXPOSE 8545 16111
 ENTRYPOINT ["agora-node"]
