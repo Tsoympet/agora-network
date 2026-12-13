@@ -18,8 +18,9 @@ Ceremony identities (M3 rotation: ceremony-owned public keys; retired M2 lab fil
 
 ```text
 chain_id: agora-trident-testnet-1
-artifact identity (genesis_hash field): cf78ec685f214a954b6183b219f7bf8f0e88671f8523d9e027059b87b2f92342
-network_fingerprint: ead494678df9e049eac7ed922dd67d2d8f8e3a01639b075718930671bfedad1d
+artifact identity (genesis_hash field): c2cab39d20f5b6aaee0741a1b07a91ec96a937348938508fdd6c705325ade842
+network_fingerprint: d1770d48a3931550f4bfeec730744f2ef0e572f0fa0e64f5dedfe8d09b685a65
+(protocol v33 civic lane; state `agora-trident-state-v25`; ceremony-owned keys unchanged)
 ```
 
 Operator secrets (faucet / dual-PoS attest): [`../genesis/ceremony-testnet.operator-secrets.json`](../genesis/ceremony-testnet.operator-secrets.json).
