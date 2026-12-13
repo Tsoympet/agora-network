@@ -97,15 +97,20 @@ fork. The claim does not mint.
 
 ## Remaining public-testnet blockers
 
-- The checked-in `trident.testnet.genesis.draft.json` is UNFROZEN. Ceremony
-  must supply allocations, validator keys, hashes, timestamp, bits, and (if
-  `bits != 0`) a Block 0 nonce. Tooling does not invent them for that file.
+- [`trident.testnet.genesis.json`](../genesis/trident.testnet.genesis.json)
+  is the **M2** ceremony freeze-ready artifact for
+  `agora-trident-testnet-1` (generated secp256k1 keys, RandomX, dual-PoS).
+  Maturity remains **Experimental**. Prove with
+  `./scripts/trident_ceremony_freeze.sh prove`. This is **not** a Public
+  testnet declaration.
+- The checked-in `trident.testnet.genesis.draft.json` stays UNFROZEN as the
+  fail-closed draft gate. Tooling does not rewrite that file.
 - [`trident.experimental.public-testnet.json`](../genesis/trident.experimental.public-testnet.json)
-  is a labeled **Experimental** freeze-ready artifact (generated secp256k1
-  keys, distinct `agora-trident-experimental-testnet-1` chain id, RandomX,
-  dual-PoS genesis validators). It is not ceremony-final and not mainnet.
-  Default docker-compose stays on frozen v2; the `experimental-trident`
-  profile is the only compose path that points at it.
+  remains the Experimental mesh artifact (distinct
+  `agora-trident-experimental-testnet-1` chain id). Default docker-compose
+  stays on frozen v2; the `experimental-trident` profile is the only compose
+  path that points at it. Default ops must not point at the ceremony
+  artifact until **M3**.
 - Frozen v2 `AGORA_GENESIS_FILE` / default docker-compose still boot the
   TLT-only testnet, which has no OVL/DRC genesis validators, so dual-PoS
   never finalizes on that mesh.
@@ -113,7 +118,7 @@ fork. The claim does not mint.
   `BlockHeader` hash. That is required to keep frozen v2 history. The
   Trident header commitment is a Meta identity, not a GHOSTDAG parent.
 
-Until a ceremony freeze of `agora-trident-testnet-1` is published and
-multi-node boot+IBD+tx+finality are demonstrated on a public mesh, status
-stays **INCOMPLETE**. The Experimental artifact is a local/devnet boot
-path, not a Public testnet declaration.
+**M2** is closed when freeze-ready passes and live state root matches
+`TridentHeader`. Public testnet (**M3**) still requires default ops,
+seeder/faucet/runbook, and RandomX multi-node IBD + finality on a shared
+mesh. Do not upgrade the maturity label until that declaration.

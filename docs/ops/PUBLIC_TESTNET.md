@@ -17,10 +17,14 @@ draft) can be materialized with `AGORA_TRIDENT_GENESIS_FILE` /
 refuses to load a libp2p key until freeze-ready checks pass. Do not combine the
 two genesis env vars. Do not reuse one datadir for both protocols.
 
-Public Trident testnet is still **not** declared: the checked-in v3 draft is
-UNFROZEN, default docker-compose still boots frozen v2, and a ceremony freeze
-of `agora-trident-testnet-1` has not happened. Frozen v2 peers boot, IBD, and
-send TLT, but they never finalize.
+Public Trident testnet is still **not** declared: default docker-compose still
+boots frozen v2, and ops have not switched the shared mesh to the M2 ceremony
+artifact. The UNFROZEN draft remains the fail-closed schema reference.
+[`../genesis/trident.testnet.genesis.json`](../genesis/trident.testnet.genesis.json)
+is **Experimental** freeze-ready for `agora-trident-testnet-1` (generated
+keys; prove with `./scripts/trident_ceremony_freeze.sh prove`). Freeze-ready
+≠ Public testnet. Frozen v2 peers boot, IBD, and send TLT, but they never
+finalize.
 
 An **Experimental public-testnet** freeze-ready artifact exists at
 [`../genesis/trident.experimental.public-testnet.json`](../genesis/trident.experimental.public-testnet.json).

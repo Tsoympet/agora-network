@@ -738,4 +738,63 @@ mod tests {
             1_000_000_000
         );
     }
+
+    #[test]
+    fn ceremony_testnet_materializes_and_live_root_matches_trident_header() {
+        let artifact = crate::ceremony_testnet_artifact();
+        artifact.validate_freeze_ready().unwrap();
+        assert_eq!(artifact.chain_id, "agora-trident-testnet-1");
+        let store = StateStore::open_in_memory();
+        let live = materialize_trident_block_zero_live(&store, &artifact, 0).unwrap();
+        let composed = compose_trident_state_root(&store, &live.genesis_hash).unwrap();
+        assert_eq!(composed, live.live_state_root);
+        assert_ne!(live.live_state_root, live.manifest_state_root);
+
+        let header = live
+            .record
+            .manifest
+            .commitment()
+            .to_live_trident_header(
+                live.genesis_block.header.timestamp_ms,
+                live.genesis_block.header.bits,
+                live.genesis_block.header.nonce,
+                live.body_root,
+                live.live_state_root,
+            )
+            .unwrap();
+        assert_eq!(header.state_root, live.live_state_root);
+        assert_eq!(
+            live.record.datadir_identity.block_zero_header_hash,
+            Some(header.commitment_hash().unwrap())
+        );
+        verify_trident_datadir_identity(&store, &live.record.datadir_identity).unwrap();
+
+        let ovl = agora_crypto::KeyPair::from_secret_bytes(&[0xb1; 32])
+            .unwrap()
+            .address();
+        let drc = agora_crypto::KeyPair::from_secret_bytes(&[0xb2; 32])
+            .unwrap()
+            .address();
+        let tlt = agora_crypto::KeyPair::from_secret_bytes(&[0xb3; 32])
+            .unwrap()
+            .address();
+        assert_eq!(
+            load_account(&store, NativeAssetId::OVL, &ovl)
+                .unwrap()
+                .balance,
+            1_000_000_000
+        );
+        assert_eq!(
+            load_account(&store, NativeAssetId::DRC, &drc)
+                .unwrap()
+                .balance,
+            1_000_000_000
+        );
+        let tlt_utxos = collect_address_utxos(&store, &tlt, &HashSet::new()).unwrap();
+        assert_eq!(tlt_utxos.len(), 1);
+        assert_eq!(
+            tlt_utxos[0].1.value.as_base_units(),
+            artifact.assets.tlt.genesis_allocation
+        );
+    }
 }

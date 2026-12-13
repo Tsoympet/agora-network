@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use agora_state_machine::{
+    ceremony_testnet_artifact, experimental_public_testnet_artifact,
     load_or_materialize_trident_block_zero, ChainParams, GenesisArtifact, NetworkId, StateStore,
     TridentGenesisArtifact, TESTNET_GENESIS_HASH_HEX,
 };
@@ -14,12 +15,14 @@ fn usage() -> ! {
   agora-node genesis verify [--network testnet] [--file PATH]
   agora-node genesis trident verify --file PATH --mode draft|freeze-ready
   agora-node genesis trident materialize --file PATH --data PATH [--nonce N]
+  agora-node genesis trident emit --builder ceremony-testnet|experimental --out PATH
 
 Defaults: network=testnet, dump writes docs/genesis/<network>.genesis.json when --out omitted
           and CWD is the repo root; otherwise stdout.
 
 verify is offline-only and cannot freeze a v3 artifact. materialize writes live
-Block 0 state only for a freeze-ready artifact; the public draft is expected to fail."
+Block 0 state only for a freeze-ready artifact; the public draft is expected to fail.
+emit regenerates a checked-in freeze-ready builder artifact (not a Public testnet declaration)."
     );
     std::process::exit(2);
 }
@@ -48,6 +51,7 @@ fn trident(mut args: impl Iterator<Item = String>) -> ! {
     match args.next().as_deref() {
         Some("verify") => trident_verify(args),
         Some("materialize") => trident_materialize(args),
+        Some("emit") => trident_emit(args),
         Some(other) => {
             eprintln!("unknown Trident genesis subcommand: {other}");
             usage();
@@ -135,6 +139,71 @@ fn trident_verify(mut args: impl Iterator<Item = String>) -> ! {
     std::process::exit(0);
 }
 
+fn trident_emit(mut args: impl Iterator<Item = String>) -> ! {
+    let mut builder = None;
+    let mut out = None;
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--builder" => {
+                builder = Some(args.next().unwrap_or_else(|| usage()));
+            }
+            "--out" | "-o" => {
+                out = Some(PathBuf::from(args.next().unwrap_or_else(|| usage())));
+            }
+            other => {
+                eprintln!("unknown Trident emit flag: {other}");
+                usage();
+            }
+        }
+    }
+    let builder = builder.unwrap_or_else(|| {
+        eprintln!("Trident emit requires --builder ceremony-testnet|experimental");
+        usage();
+    });
+    let out = out.unwrap_or_else(|| {
+        eprintln!("Trident emit requires --out");
+        usage();
+    });
+    let artifact = match builder.as_str() {
+        "ceremony-testnet" => ceremony_testnet_artifact(),
+        "experimental" => experimental_public_testnet_artifact(),
+        other => {
+            eprintln!("unknown Trident emit builder: {other}");
+            usage();
+        }
+    };
+    if let Err(error) = artifact.validate_freeze_ready() {
+        eprintln!("FAIL: emitted artifact is not freeze-ready: {error}");
+        std::process::exit(1);
+    }
+    let json = match artifact.to_json_pretty() {
+        Ok(json) => format!("{json}\n"),
+        Err(error) => {
+            eprintln!("FAIL: serialize Trident artifact: {error}");
+            std::process::exit(1);
+        }
+    };
+    if let Some(parent) = out.parent() {
+        if let Err(error) = std::fs::create_dir_all(parent) {
+            eprintln!("create {}: {error}", parent.display());
+            std::process::exit(1);
+        }
+    }
+    if let Err(error) = std::fs::write(&out, &json) {
+        eprintln!("write {}: {error}", out.display());
+        std::process::exit(1);
+    }
+    println!("chain_id: {}", artifact.chain_id);
+    println!("genesis_hash: {}", artifact.genesis_hash);
+    println!("network_fingerprint: {}", artifact.network_fingerprint);
+    println!("maturity: {}", artifact.maturity);
+    println!(
+        "wrote {} (freeze-ready builder emit; not a Public testnet declaration)",
+        out.display()
+    );
+    std::process::exit(0);
+}
+
 fn trident_materialize(mut args: impl Iterator<Item = String>) -> ! {
     let mut file = None;
     let mut data = None;
@@ -199,15 +268,48 @@ fn trident_materialize(mut args: impl Iterator<Item = String>) -> ! {
     };
     match load_or_materialize_trident_block_zero(&store, &artifact, nonce) {
         Ok(live) => {
+            let header = match live.record.manifest.commitment().to_live_trident_header(
+                live.genesis_block.header.timestamp_ms,
+                live.genesis_block.header.bits,
+                live.genesis_block.header.nonce,
+                live.body_root,
+                live.live_state_root,
+            ) {
+                Ok(header) => header,
+                Err(error) => {
+                    eprintln!("FAIL: rebuild live TridentHeader: {error}");
+                    std::process::exit(1);
+                }
+            };
+            if header.state_root != live.live_state_root {
+                eprintln!(
+                    "FAIL: live_state_root {} != TridentHeader.state_root {}",
+                    live.live_state_root.to_hex(),
+                    header.state_root.to_hex()
+                );
+                std::process::exit(1);
+            }
+            let header_hash = match header.commitment_hash() {
+                Ok(hash) => hash,
+                Err(error) => {
+                    eprintln!("FAIL: TridentHeader commitment hash: {error}");
+                    std::process::exit(1);
+                }
+            };
             println!("network: {}", artifact.network);
+            println!("chain_id: {}", artifact.chain_id);
+            println!("network_fingerprint: {}", artifact.network_fingerprint);
             println!("genesis_hash: {}", live.genesis_hash.to_hex());
             println!("body_root: {}", live.body_root.to_hex());
             println!("live_state_root: {}", live.live_state_root.to_hex());
+            println!("trident_header_state_root: {}", header.state_root.to_hex());
             println!("manifest_state_root: {}", live.manifest_state_root.to_hex());
             println!(
                 "block_zero_commitment: {}",
                 live.record.commitment.hash().to_hex()
             );
+            println!("trident_header_hash: {}", header_hash.to_hex());
+            println!("LIVE_STATE_ROOT_MATCHES_TRIDENT_HEADER: yes");
             println!(
                 "LIVE MATERIALIZED: freeze-ready Block 0 written; this is not a public-testnet freeze"
             );

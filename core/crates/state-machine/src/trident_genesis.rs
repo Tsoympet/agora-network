@@ -980,6 +980,11 @@ pub const EXPERIMENTAL_PUBLIC_TESTNET_CHAIN_ID: &str = "agora-trident-experiment
 /// Fixed Experimental timestamp. Not a ceremony clock.
 pub const EXPERIMENTAL_PUBLIC_TESTNET_TIMESTAMP_MS: u64 = 1_720_000_000_000;
 
+/// Public Trident testnet chain id targeted by the M2 ceremony freeze.
+pub const CEREMONY_TESTNET_CHAIN_ID: &str = "agora-trident-testnet-1";
+/// Fixed ceremony-candidate timestamp. Not a wall-clock claim.
+pub const CEREMONY_TESTNET_TIMESTAMP_MS: u64 = 1_735_688_000_000;
+
 /// Generated Experimental public-testnet freeze-ready artifact.
 ///
 /// Deterministic secp256k1 validators and allocations. RandomX-only. Dual-PoS
@@ -1072,6 +1077,107 @@ pub fn experimental_public_testnet_artifact() -> TridentGenesisArtifact {
         "Generated secp256k1 validators and allocations. RandomX-only.".into(),
         "Dual-PoS genesis validators are present so finality can fire after the PoW work threshold.".into(),
         "Not ceremony-final. Not mainnet.".into(),
+    ];
+    artifact.genesis_hash = artifact.consensus_identity_hash().to_hex();
+    artifact.network_fingerprint = artifact.compute_network_fingerprint().to_hex();
+    artifact
+}
+
+/// Ceremony freeze candidate for public `agora-trident-testnet-1`.
+///
+/// Deterministic generated secp256k1 validators (distinct from the
+/// Experimental mesh keys). Replaces UNFROZEN draft placeholders while
+/// keeping maturity **Experimental** / freeze-ready. Does **not** declare
+/// Public testnet or mainnet. Default ops stay on frozen v2 until M3.
+pub fn ceremony_testnet_artifact() -> TridentGenesisArtifact {
+    const DRAFT: &str = include_str!("../../../../docs/genesis/trident.testnet.genesis.draft.json");
+    let mut artifact = TridentGenesisArtifact::from_json(DRAFT).expect("public draft parses");
+    artifact.maturity = "Experimental".into();
+    artifact.chain_name = "Agora Trident Testnet".into();
+    artifact.chain_id = CEREMONY_TESTNET_CHAIN_ID.into();
+    artifact.timestamp_ms = CEREMONY_TESTNET_TIMESTAMP_MS;
+    artifact.bits = Some(0);
+    artifact.wallet.coin_type_status = "registered".into();
+    artifact.wallet.notes =
+        "Ceremony freeze-ready BIP-44. Generated secp256k1 keys. Not Public testnet. Not mainnet."
+            .into();
+    artifact.governance_constitution_hash = agora_governance::constitution_v1_hash_hex();
+    artifact.emergency_policy_hash = Hash::hash_borsh(&"agora-ceremony-testnet-emergency-v1").to_hex();
+    artifact.finality.pow_work_threshold_policy = "minimum-blue-score-depth-v1".into();
+    artifact.finality.pow_work_threshold = Some(8);
+    artifact.assets.tlt.treasury_allocation = 1_000_000_000;
+    artifact.assets.ovl.genesis_allocation = 2_000_000_000;
+    artifact.assets.ovl.treasury_allocation = 1_000_000_000;
+    artifact.assets.ovl.emission.notes = Some(
+        "Ceremony freeze-ready staking reserve. Generated keys. Never PoW minted.".into(),
+    );
+    artifact.assets.drc.genesis_allocation = 2_000_000_000;
+    artifact.assets.drc.treasury_allocation = 1_000_000_000;
+    artifact.assets.drc.emission.notes = Some(
+        "Ceremony freeze-ready staking reserve. Generated keys. Never PoW minted.".into(),
+    );
+    artifact.treasuries.tlt_security.allocation = 1_000_000_000;
+    artifact.treasuries.ovl_builder.allocation = 1_000_000_000;
+    artifact.treasuries.drc_community.allocation = 1_000_000_000;
+    artifact.treasuries.tlt_security.control = "governance-v1".into();
+    artifact.treasuries.ovl_builder.control = "governance-v1".into();
+    artifact.treasuries.drc_community.control = "governance-v1".into();
+
+    // Distinct from Experimental mesh secrets (0xa1/0xa2/0xa3).
+    let ovl = KeyPair::from_secret_bytes(&[0xb1; 32]).expect("ceremony OVL key");
+    let drc = KeyPair::from_secret_bytes(&[0xb2; 32]).expect("ceremony DRC key");
+    let tlt = KeyPair::from_secret_bytes(&[0xb3; 32]).expect("ceremony TLT key");
+    let hrp = artifact.wallet.address_hrp.as_str();
+    let ovl_addr = ovl.address().to_bech32_hrp(hrp);
+    let drc_addr = drc.address().to_bech32_hrp(hrp);
+    let tlt_addr = tlt.address().to_bech32_hrp(hrp);
+    artifact.initial_allocations = vec![
+        TridentInitialAllocation {
+            asset: "TLT".into(),
+            address: tlt_addr,
+            amount: artifact.assets.tlt.genesis_allocation,
+        },
+        TridentInitialAllocation {
+            asset: "OVL".into(),
+            address: ovl_addr.clone(),
+            amount: artifact.assets.ovl.genesis_allocation,
+        },
+        TridentInitialAllocation {
+            asset: "DRC".into(),
+            address: drc_addr.clone(),
+            amount: artifact.assets.drc.genesis_allocation,
+        },
+    ];
+    let ovl_validator = TridentGenesisValidator {
+        consensus_public_key: hex::encode(ovl.public_key_bytes()),
+        withdrawal_address: ovl_addr,
+        self_bond: 1_000_000_000,
+        commission_bps: Some(100),
+        metadata_hash: Some(Hash::hash_borsh(&"agora-ceremony-ovl-validator-v1").to_hex()),
+    };
+    let drc_validator = TridentGenesisValidator {
+        consensus_public_key: hex::encode(drc.public_key_bytes()),
+        withdrawal_address: drc_addr,
+        self_bond: 1_000_000_000,
+        commission_bps: Some(100),
+        metadata_hash: Some(Hash::hash_borsh(&"agora-ceremony-drc-validator-v1").to_hex()),
+    };
+    for (set, validator) in [
+        (&mut artifact.ovl_validators, ovl_validator),
+        (&mut artifact.drc_validators, drc_validator),
+    ] {
+        set.max_validators = 16;
+        set.min_self_bond = 1_000_000_000;
+        set.unbonding_period_checkpoints = 8;
+        set.max_commission_bps = Some(2_000);
+        set.max_concentration_bps = Some(10_000);
+        set.genesis_set = vec![validator];
+    }
+    artifact.notes = vec![
+        "Ceremony freeze-ready artifact for agora-trident-testnet-1.".into(),
+        "Generated secp256k1 validators and allocations. RandomX-only.".into(),
+        "Dual-PoS genesis validators are present so finality can fire after the PoW work threshold.".into(),
+        "Maturity remains Experimental. Not Public testnet. Not mainnet.".into(),
     ];
     artifact.genesis_hash = artifact.consensus_identity_hash().to_hex();
     artifact.network_fingerprint = artifact.compute_network_fingerprint().to_hex();
@@ -1412,6 +1518,70 @@ mod tests {
             include_str!("../../../../docs/genesis/trident.experimental.public-testnet.json");
         let file = TridentGenesisArtifact::from_json(JSON).unwrap();
         let builder = experimental_public_testnet_artifact();
+        file.validate_freeze_ready().unwrap();
+        assert_eq!(file.genesis_hash, builder.genesis_hash);
+        assert_eq!(file.network_fingerprint, builder.network_fingerprint);
+        assert_eq!(file.chain_id, builder.chain_id);
+        assert_eq!(file.timestamp_ms, builder.timestamp_ms);
+        assert_eq!(file.maturity, "Experimental");
+        assert_eq!(
+            file.ovl_validators.genesis_set[0].consensus_public_key,
+            builder.ovl_validators.genesis_set[0].consensus_public_key
+        );
+        assert_eq!(
+            file.drc_validators.genesis_set[0].consensus_public_key,
+            builder.drc_validators.genesis_set[0].consensus_public_key
+        );
+        assert_eq!(
+            file.to_json_pretty().unwrap(),
+            builder.to_json_pretty().unwrap()
+        );
+    }
+
+    #[test]
+    fn ceremony_testnet_is_freeze_ready_on_public_chain_id() {
+        let artifact = ceremony_testnet_artifact();
+        artifact.validate_freeze_ready().unwrap();
+        let runtime = artifact.to_runtime_policy().unwrap();
+        assert_eq!(artifact.chain_id, CEREMONY_TESTNET_CHAIN_ID);
+        assert_eq!(artifact.chain_id, "agora-trident-testnet-1");
+        assert_eq!(artifact.timestamp_ms, CEREMONY_TESTNET_TIMESTAMP_MS);
+        assert_eq!(artifact.maturity, "Experimental");
+        assert_eq!(artifact.bits, Some(0));
+        assert_eq!(artifact.pow.algorithm, "randomx");
+        assert_eq!(runtime.pow_algorithm, PowAlgorithm::RandomX);
+        assert_eq!(runtime.finality.min_pow_depth, 8);
+        assert_eq!(artifact.ovl_validators.genesis_set.len(), 1);
+        assert_eq!(artifact.drc_validators.genesis_set.len(), 1);
+        assert_ne!(artifact.genesis_hash, "UNFROZEN");
+        assert_ne!(artifact.network_fingerprint, "UNFROZEN");
+        assert_ne!(
+            artifact.consensus_identity_hash(),
+            experimental_public_testnet_artifact().consensus_identity_hash()
+        );
+        assert_ne!(
+            artifact.ovl_validators.genesis_set[0].consensus_public_key,
+            experimental_public_testnet_artifact().ovl_validators.genesis_set[0]
+                .consensus_public_key
+        );
+        assert!(artifact.notes.iter().all(|note| {
+            let note = note.to_ascii_lowercase();
+            !note.contains("draft") && !note.contains("unfrozen") && !note.contains("placeholder")
+        }));
+
+        let draft = TridentGenesisArtifact::from_json(DRAFT).unwrap();
+        assert!(draft.validate_freeze_ready().is_err());
+        assert_ne!(
+            artifact.consensus_identity_hash(),
+            draft.consensus_identity_hash()
+        );
+    }
+
+    #[test]
+    fn checked_in_ceremony_testnet_matches_builder() {
+        const JSON: &str = include_str!("../../../../docs/genesis/trident.testnet.genesis.json");
+        let file = TridentGenesisArtifact::from_json(JSON).unwrap();
+        let builder = ceremony_testnet_artifact();
         file.validate_freeze_ready().unwrap();
         assert_eq!(file.genesis_hash, builder.genesis_hash);
         assert_eq!(file.network_fingerprint, builder.network_fingerprint);

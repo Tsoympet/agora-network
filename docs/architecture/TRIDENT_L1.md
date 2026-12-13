@@ -156,11 +156,13 @@ Block 0 UTXO/account/treasury/validator state. `compose_trident_state_root`
 must equal the live `TridentHeader` state root before commit.
 `AGORA_TRIDENT_GENESIS_FILE` / `agora-node genesis trident materialize` boot
 that datadir; `AGORA_GENESIS_FILE` stays v2-only. Do not combine the two env
-vars. The checked-in public draft (`agora-trident-testnet-1`) remains
-**UNFROZEN** and must fail freeze-ready. An Experimental freeze-ready artifact
-exists for local/devnet boots only and does **not** declare Public testnet.
-`TridentHeader` stays off the gossip wire (vertices keep `BlockHeader` ids).
-See [`../core/block-zero.md`](../core/block-zero.md) and the master roadmap.
+vars. The checked-in public draft remains **UNFROZEN** (fail-closed). The M2
+ceremony freeze-ready artifact (`trident.testnet.genesis.json`,
+`agora-trident-testnet-1`) passes freeze-ready and live root match; maturity
+stays **Experimental** and does **not** declare Public testnet. Default ops
+remain frozen v2 until M3. `TridentHeader` stays off the gossip wire
+(vertices keep `BlockHeader` ids). See [`../core/block-zero.md`](../core/block-zero.md)
+and the master roadmap.
 
 PR sequence (design intent): [`TRIDENT_PHASE0_AUDIT.md`](TRIDENT_PHASE0_AUDIT.md) §8.
 Live done/not-done tracking: [`../../AGORA_MASTER_EXECUTION_ROADMAP.md`](../../AGORA_MASTER_EXECUTION_ROADMAP.md).
