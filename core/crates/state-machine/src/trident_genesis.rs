@@ -1102,20 +1102,19 @@ pub fn ceremony_testnet_artifact() -> TridentGenesisArtifact {
         "Ceremony freeze-ready BIP-44. Generated secp256k1 keys. Not Public testnet. Not mainnet."
             .into();
     artifact.governance_constitution_hash = agora_governance::constitution_v1_hash_hex();
-    artifact.emergency_policy_hash = Hash::hash_borsh(&"agora-ceremony-testnet-emergency-v1").to_hex();
+    artifact.emergency_policy_hash =
+        Hash::hash_borsh(&"agora-ceremony-testnet-emergency-v1").to_hex();
     artifact.finality.pow_work_threshold_policy = "minimum-blue-score-depth-v1".into();
     artifact.finality.pow_work_threshold = Some(8);
     artifact.assets.tlt.treasury_allocation = 1_000_000_000;
     artifact.assets.ovl.genesis_allocation = 2_000_000_000;
     artifact.assets.ovl.treasury_allocation = 1_000_000_000;
-    artifact.assets.ovl.emission.notes = Some(
-        "Ceremony freeze-ready staking reserve. Generated keys. Never PoW minted.".into(),
-    );
+    artifact.assets.ovl.emission.notes =
+        Some("Ceremony freeze-ready staking reserve. Generated keys. Never PoW minted.".into());
     artifact.assets.drc.genesis_allocation = 2_000_000_000;
     artifact.assets.drc.treasury_allocation = 1_000_000_000;
-    artifact.assets.drc.emission.notes = Some(
-        "Ceremony freeze-ready staking reserve. Generated keys. Never PoW minted.".into(),
-    );
+    artifact.assets.drc.emission.notes =
+        Some("Ceremony freeze-ready staking reserve. Generated keys. Never PoW minted.".into());
     artifact.treasuries.tlt_security.allocation = 1_000_000_000;
     artifact.treasuries.ovl_builder.allocation = 1_000_000_000;
     artifact.treasuries.drc_community.allocation = 1_000_000_000;
@@ -1561,7 +1560,9 @@ mod tests {
         );
         assert_ne!(
             artifact.ovl_validators.genesis_set[0].consensus_public_key,
-            experimental_public_testnet_artifact().ovl_validators.genesis_set[0]
+            experimental_public_testnet_artifact()
+                .ovl_validators
+                .genesis_set[0]
                 .consensus_public_key
         );
         assert!(artifact.notes.iter().all(|note| {
