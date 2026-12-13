@@ -75,6 +75,8 @@ async fn direct_getblock_returns_full_block() {
         mission_registrations: Vec::new(),
         treasury_disbursements: Vec::new(),
         vesting_unlocks: Vec::new(),
+        civic_proposals: Vec::new(),
+        civic_votes: Vec::new(),
     };
     let hash = block.id();
 

@@ -10,8 +10,8 @@ use crate::{
     DrcPaymentChannelCloseTx, DrcPaymentChannelCreateTx, DrcPaymentChannelFundTx, DrcPaymentTx,
     DrcRegularKeyTx, DrcSignerListTx, DrcTicketCreateTx, DrcTrustLineIssuerControlTx,
     DrcTrustLineSetTx, GrantRegistration, Hash, HubRegistration, MissionRegistration,
-    OvlExecutionTx, PassportAttestation, SignedStakeTx, TltCovenantTx, Transaction,
-    TreasuryDisbursement, VestingUnlock,
+    CivicProposalTx, CivicVoteTx, OvlExecutionTx, PassportAttestation, SignedStakeTx,
+    TltCovenantTx, Transaction, TreasuryDisbursement, VestingUnlock,
 };
 
 /// Explicit version/domain for bodies carrying native DRC offer operations.
@@ -35,6 +35,9 @@ pub const TRIDENT_BLOCK_BODY_V22_DOMAIN: &[u8] = b"agora-block-body-v22";
 /// Combined trailing lane when signed vesting unlocks are present.
 pub const TRIDENT_BLOCK_BODY_V23_VERSION: u16 = 23;
 pub const TRIDENT_BLOCK_BODY_V23_DOMAIN: &[u8] = b"agora-block-body-v23";
+/// Combined trailing lane when signed civic proposals / ballots are present.
+pub const TRIDENT_BLOCK_BODY_V24_VERSION: u16 = 24;
+pub const TRIDENT_BLOCK_BODY_V24_DOMAIN: &[u8] = b"agora-block-body-v24";
 /// Explicit version/domain for bodies carrying issued-control operations.
 pub const TRIDENT_BLOCK_BODY_V17_VERSION: u16 = 17;
 pub const TRIDENT_BLOCK_BODY_V17_DOMAIN: &[u8] = b"agora-block-body-v17";
@@ -203,6 +206,12 @@ pub struct Block {
     /// Signed vesting unlock claims. Empty stays off the frozen wire.
     #[serde(default)]
     pub vesting_unlocks: Vec<VestingUnlock>,
+    /// Signed civic proposals. Empty stays off the frozen wire.
+    #[serde(default)]
+    pub civic_proposals: Vec<CivicProposalTx>,
+    /// Signed civic ballots. Empty stays off the frozen wire.
+    #[serde(default)]
+    pub civic_votes: Vec<CivicVoteTx>,
 }
 
 impl Block {
@@ -246,6 +255,8 @@ impl Block {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         }
     }
 
@@ -285,6 +296,8 @@ impl Block {
             || !self.mission_registrations.is_empty()
             || !self.treasury_disbursements.is_empty()
             || !self.vesting_unlocks.is_empty()
+            || !self.civic_proposals.is_empty()
+            || !self.civic_votes.is_empty()
     }
 
     /// Compact gossip is UTXO-only unless a versioned typed compact names each
@@ -591,6 +604,25 @@ impl Block {
                 ids,
             ));
         }
+        if !self.civic_proposals.is_empty() || !self.civic_votes.is_empty() {
+            let proposal_ids: Vec<Hash> = self
+                .civic_proposals
+                .iter()
+                .map(CivicProposalTx::proposal_id)
+                .collect();
+            let vote_ids: Vec<Hash> = self
+                .civic_votes
+                .iter()
+                .map(CivicVoteTx::vote_id)
+                .collect();
+            inner = Hash::hash_borsh(&(
+                TRIDENT_BLOCK_BODY_V24_DOMAIN,
+                TRIDENT_BLOCK_BODY_V24_VERSION,
+                inner,
+                proposal_ids,
+                vote_ids,
+            ));
+        }
         inner
     }
 
@@ -819,6 +851,7 @@ impl BorshSerialize for Block {
             || !self.mission_registrations.is_empty();
         let has_treasury = !self.treasury_disbursements.is_empty();
         let has_vesting = !self.vesting_unlocks.is_empty();
+        let has_civic = !self.civic_proposals.is_empty() || !self.civic_votes.is_empty();
         if self.drc_offer_creates.is_empty()
             && self.drc_offer_cancels.is_empty()
             && self.tlt_covenants.is_empty()
@@ -826,6 +859,7 @@ impl BorshSerialize for Block {
             && !has_community_registrations
             && !has_treasury
             && !has_vesting
+            && !has_civic
         {
             return Ok(());
         }
@@ -836,6 +870,7 @@ impl BorshSerialize for Block {
             || has_community_registrations
             || has_treasury
             || has_vesting
+            || has_civic
         {
             BorshSerialize::serialize(&self.tlt_covenants, writer)?;
         }
@@ -843,27 +878,35 @@ impl BorshSerialize for Block {
             || has_community_registrations
             || has_treasury
             || has_vesting
+            || has_civic
         {
             BorshSerialize::serialize(&self.passport_attestations, writer)?;
         }
-        if has_community_registrations || has_treasury || has_vesting {
+        if has_community_registrations || has_treasury || has_vesting || has_civic {
             BorshSerialize::serialize(&self.hub_registrations, writer)?;
         }
         if !self.grant_registrations.is_empty()
             || !self.mission_registrations.is_empty()
             || has_treasury
             || has_vesting
+            || has_civic
         {
             BorshSerialize::serialize(&self.grant_registrations, writer)?;
         }
-        if !self.mission_registrations.is_empty() || has_treasury || has_vesting {
+        if !self.mission_registrations.is_empty() || has_treasury || has_vesting || has_civic {
             BorshSerialize::serialize(&self.mission_registrations, writer)?;
         }
-        if has_treasury || has_vesting {
+        if has_treasury || has_vesting || has_civic {
             BorshSerialize::serialize(&self.treasury_disbursements, writer)?;
         }
-        if has_vesting {
+        if has_vesting || has_civic {
             BorshSerialize::serialize(&self.vesting_unlocks, writer)?;
+        }
+        if !self.civic_proposals.is_empty() || !self.civic_votes.is_empty() {
+            BorshSerialize::serialize(&self.civic_proposals, writer)?;
+        }
+        if !self.civic_votes.is_empty() {
+            BorshSerialize::serialize(&self.civic_votes, writer)?;
         }
         Ok(())
     }
@@ -909,6 +952,8 @@ impl BorshDeserialize for Block {
             mission_registrations: deserialize_trailing_vec(reader)?,
             treasury_disbursements: deserialize_trailing_vec(reader)?,
             vesting_unlocks: deserialize_trailing_vec(reader)?,
+            civic_proposals: deserialize_trailing_vec(reader)?,
+            civic_votes: deserialize_trailing_vec(reader)?,
         })
     }
 }

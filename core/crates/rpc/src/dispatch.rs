@@ -928,6 +928,50 @@ impl<B: RpcBackend> RpcDispatcher<B> {
                 let beneficiary = param_address(&req.params, "beneficiary")?;
                 self.backend.get_vesting_nonce(&beneficiary)
             }
+            RpcMethod::SubmitCivicProposal => {
+                let raw = req
+                    .params
+                    .get("proposal")
+                    .cloned()
+                    .ok_or_else(|| RpcError::InvalidParams("missing proposal object".into()))?;
+                let proposal: agora_types::CivicProposalTx = serde_json::from_value(raw)
+                    .map_err(|err| RpcError::InvalidParams(err.to_string()))?;
+                let id = self.backend.submit_civic_proposal(proposal)?;
+                Ok(json!({ "proposal_id": id.to_hex() }))
+            }
+            RpcMethod::GetCivicProposal => {
+                let id = param_hash(&req.params, "proposal_id")?;
+                self.backend.get_civic_proposal(&id)
+            }
+            RpcMethod::GetCivicAuthorNonce => {
+                let author = param_address(&req.params, "author")?;
+                self.backend.get_civic_author_nonce(&author)
+            }
+            RpcMethod::ListCivicProposals => {
+                let limit = optional_limit(&req.params, 64)?;
+                self.backend.list_civic_proposals(limit)
+            }
+            RpcMethod::SubmitCivicVote => {
+                let raw = req
+                    .params
+                    .get("vote")
+                    .cloned()
+                    .ok_or_else(|| RpcError::InvalidParams("missing vote object".into()))?;
+                let vote: agora_types::CivicVoteTx = serde_json::from_value(raw)
+                    .map_err(|err| RpcError::InvalidParams(err.to_string()))?;
+                let id = self.backend.submit_civic_vote(vote)?;
+                Ok(json!({ "vote_id": id.to_hex() }))
+            }
+            RpcMethod::GetCivicBallot => {
+                let proposal_id = param_hash(&req.params, "proposal_id")?;
+                let voter = param_address(&req.params, "voter")?;
+                self.backend.get_civic_ballot(&proposal_id, &voter)
+            }
+            RpcMethod::GetCivicVoterNonce => {
+                let voter = param_address(&req.params, "voter")?;
+                self.backend.get_civic_voter_nonce(&voter)
+            }
+            RpcMethod::GetCivicSummary => self.backend.get_civic_summary(),
             RpcMethod::SubmitStakeTx => {
                 let stake_tx = req
                     .params
@@ -1820,6 +1864,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
         let genesis_id = genesis.id();
         backend.insert_block(genesis);
@@ -1995,6 +2041,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
         let mined_id = mined.id();
         let mined_tx_root = mined.header.tx_root;
@@ -2071,6 +2119,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
         rpc.backend_mut().insert_block(child);
         let deeper = rpc.handle(RpcRequest {
@@ -2770,6 +2820,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
         backend.insert_block(genesis);
         let mut rpc = RpcDispatcher::new(backend);
@@ -2847,6 +2899,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
         backend.insert_block(genesis);
         let mut rpc = RpcDispatcher::new(backend);
@@ -2923,6 +2977,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
         backend.insert_block(genesis);
         let mut rpc = RpcDispatcher::new(backend);
@@ -3000,6 +3056,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
         backend.insert_block(genesis);
         let mut rpc = RpcDispatcher::new(backend);

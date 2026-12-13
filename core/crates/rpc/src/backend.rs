@@ -603,6 +603,17 @@ pub trait RpcBackend: Send {
     ) -> Result<Hash, RpcError>;
     fn get_vesting_unlock(&self, unlock_id: &Hash) -> Result<Value, RpcError>;
     fn get_vesting_nonce(&self, beneficiary: &Address) -> Result<Value, RpcError>;
+    fn submit_civic_proposal(
+        &mut self,
+        proposal: agora_types::CivicProposalTx,
+    ) -> Result<Hash, RpcError>;
+    fn get_civic_proposal(&self, proposal_id: &Hash) -> Result<Value, RpcError>;
+    fn get_civic_author_nonce(&self, author: &Address) -> Result<Value, RpcError>;
+    fn list_civic_proposals(&self, limit: usize) -> Result<Value, RpcError>;
+    fn submit_civic_vote(&mut self, vote: agora_types::CivicVoteTx) -> Result<Hash, RpcError>;
+    fn get_civic_ballot(&self, proposal_id: &Hash, voter: &Address) -> Result<Value, RpcError>;
+    fn get_civic_voter_nonce(&self, voter: &Address) -> Result<Value, RpcError>;
+    fn get_civic_summary(&self) -> Result<Value, RpcError>;
     /// Admit a secp256k1-signed stake tx (bond/delegate/unbond/withdraw). Never mint-like.
     fn submit_stake_tx(&mut self, stake_tx: Value) -> Result<Value, RpcError>;
 
@@ -1682,6 +1693,8 @@ impl RpcBackend for InMemoryBackend {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         })
     }
 
@@ -1909,6 +1922,68 @@ impl RpcBackend for InMemoryBackend {
         Ok(json!({
             "beneficiary": beneficiary.to_hex(),
             "nonce": 0u64,
+        }))
+    }
+
+    fn submit_civic_proposal(
+        &mut self,
+        _proposal: agora_types::CivicProposalTx,
+    ) -> Result<Hash, RpcError> {
+        Err(RpcError::Rejected(
+            "in-memory backend does not admit civic proposals".into(),
+        ))
+    }
+
+    fn get_civic_proposal(&self, proposal_id: &Hash) -> Result<Value, RpcError> {
+        Ok(json!({
+            "proposal_id": proposal_id.to_hex(),
+            "status": "unknown",
+            "proposal": null,
+        }))
+    }
+
+    fn get_civic_author_nonce(&self, author: &Address) -> Result<Value, RpcError> {
+        Ok(json!({
+            "author": author.to_hex(),
+            "nonce": 0u64,
+        }))
+    }
+
+    fn list_civic_proposals(&self, _limit: usize) -> Result<Value, RpcError> {
+        Ok(json!({ "proposals": [] }))
+    }
+
+    fn submit_civic_vote(
+        &mut self,
+        _vote: agora_types::CivicVoteTx,
+    ) -> Result<Hash, RpcError> {
+        Err(RpcError::Rejected(
+            "in-memory backend does not admit civic votes".into(),
+        ))
+    }
+
+    fn get_civic_ballot(&self, proposal_id: &Hash, voter: &Address) -> Result<Value, RpcError> {
+        Ok(json!({
+            "proposal_id": proposal_id.to_hex(),
+            "voter": voter.to_hex(),
+            "status": "unknown",
+            "ballot": null,
+        }))
+    }
+
+    fn get_civic_voter_nonce(&self, voter: &Address) -> Result<Value, RpcError> {
+        Ok(json!({
+            "voter": voter.to_hex(),
+            "nonce": 0u64,
+        }))
+    }
+
+    fn get_civic_summary(&self) -> Result<Value, RpcError> {
+        Ok(json!({
+            "version": 1u32,
+            "root": Hash::ZERO.to_hex(),
+            "proposal_count": 0u64,
+            "ballot_count": 0u64,
         }))
     }
 

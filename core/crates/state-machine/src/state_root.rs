@@ -5,14 +5,15 @@
 //! DRC authorization/settlement state (including issuer-scoped trust lines and
 //! controls) ∥ DRC policy ∥ DRC deposit preauthorization ∥ DRC payment state ∥
 //! native supply accounting ∥ tip acceptance ∥ finalized tip ∥
-//! governance/treasuries ∥ canonical community registry ∥ authenticated
-//! data-commitment state.
+//! governance/treasuries ∥ canonical community registry ∥ canonical civic
+//! registry ∥ authenticated data-commitment state.
 
 use agora_types::{Hash, NativeAssetId, OutPoint, TxOut};
 use borsh::BorshDeserialize;
 
 use crate::acceptance::load_acceptance;
 use crate::accounts::account_root;
+use crate::civic_state::canonical_civic_root;
 use crate::columns::ColumnFamily;
 use crate::community_state::canonical_community_root;
 use crate::data_availability::data_availability_root;
@@ -34,7 +35,7 @@ use crate::supply::native_supply_root;
 use crate::{StateError, StateStore, TRIDENT_STATE_TRANSITION_VERSION};
 
 /// Domain tag for the composed state root (versioned).
-pub const STATE_ROOT_DOMAIN: &[u8] = b"agora-trident-state-root-v16";
+pub const STATE_ROOT_DOMAIN: &[u8] = b"agora-trident-state-root-v17";
 
 /// Sorted UTXO set exported for snapshots. The column family itself is not pruned.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -153,6 +154,7 @@ pub fn compose_trident_state_root(
     let finality_tip = finalized_tip_commitment(store)?;
     let gov_treasury = governance_treasury_root(store)?;
     let community = canonical_community_root(store)?;
+    let civic = canonical_civic_root(store)?;
     let data_availability = data_availability_root(store)?;
 
     let components = [
@@ -176,6 +178,7 @@ pub fn compose_trident_state_root(
         finality_tip,
         gov_treasury,
         community,
+        civic,
         data_availability,
     ];
     let base = Hash::hash_borsh(&(

@@ -51,7 +51,8 @@ use crate::{
         admit_drc_trust_line_set, admit_grant_registration, admit_hub_registration,
         admit_mission_registration, admit_ovl_execution, admit_ovl_raw_execution,
         admit_passport_attestation, admit_stake_tx, admit_tlt_covenant, admit_transaction,
-        admit_treasury_disbursement, admit_vesting_unlock, resolve_gossip_tx_auth, NodeBackend,
+        admit_civic_proposal, admit_civic_vote, admit_treasury_disbursement, admit_vesting_unlock,
+        resolve_gossip_tx_auth, NodeBackend,
         NodeBackendConfig,
     },
     http::{enforce_rpc_bind_policy, serve_rpc, RpcHttpConfig},
@@ -1791,6 +1792,26 @@ async fn main() {
                             }
                             Err(err) => {
                                 warn!(%peer, %topic, error = %err, "vesting unlock gossip rejected");
+                            }
+                        }
+                    }
+                    NetworkMessage::CivicProposal(proposal) => {
+                        match admit_civic_proposal(store.as_ref(), &mempool, proposal, &tx_auth) {
+                            Ok(id) => {
+                                info!(%peer, %topic, civic_proposal = %id.to_hex(), "civic proposal gossip admitted");
+                            }
+                            Err(err) => {
+                                warn!(%peer, %topic, error = %err, "civic proposal gossip rejected");
+                            }
+                        }
+                    }
+                    NetworkMessage::CivicVote(vote) => {
+                        match admit_civic_vote(store.as_ref(), &mempool, vote, &tx_auth) {
+                            Ok(id) => {
+                                info!(%peer, %topic, civic_vote = %id.to_hex(), "civic vote gossip admitted");
+                            }
+                            Err(err) => {
+                                warn!(%peer, %topic, error = %err, "civic vote gossip rejected");
                             }
                         }
                     }

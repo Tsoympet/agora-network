@@ -118,6 +118,8 @@ impl GenesisBuilder {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         }
     }
 
@@ -183,6 +185,7 @@ impl GenesisBuilder {
         crate::supply::ignite_trident_supply(&mut batch, &policy)?;
         crate::governance_state::init_canonical_governance_into(&mut batch)?;
         crate::community_state::init_canonical_community_into(&mut batch)?;
+        crate::civic_state::init_canonical_civic_into(&mut batch)?;
         crate::supply::put_issued_supply_into(
             &mut batch,
             agora_types::NativeAssetId::TLT,

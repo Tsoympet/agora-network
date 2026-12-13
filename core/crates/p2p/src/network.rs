@@ -409,7 +409,9 @@ impl NetworkNode {
             | NetworkMessage::GrantRegistration(_)
             | NetworkMessage::MissionRegistration(_)
             | NetworkMessage::TreasuryDisbursement(_)
-            | NetworkMessage::VestingUnlock(_) => {
+            | NetworkMessage::VestingUnlock(_)
+            | NetworkMessage::CivicProposal(_)
+            | NetworkMessage::CivicVote(_) => {
                 self.publish(self.topics.transactions(), message.encode())
             }
             NetworkMessage::CheckpointAttestation(_) => {

@@ -7,6 +7,7 @@ mod account;
 mod amount;
 mod asset;
 mod block;
+mod civic;
 mod community;
 mod data_availability;
 mod drc_check;
@@ -56,7 +57,13 @@ pub use block::{
     TRIDENT_BLOCK_BODY_V16_DOMAIN, TRIDENT_BLOCK_BODY_V16_VERSION, TRIDENT_BLOCK_BODY_V17_DOMAIN,
     TRIDENT_BLOCK_BODY_V17_VERSION, TRIDENT_BLOCK_BODY_V21_DOMAIN, TRIDENT_BLOCK_BODY_V21_VERSION,
     TRIDENT_BLOCK_BODY_V22_DOMAIN, TRIDENT_BLOCK_BODY_V22_VERSION, TRIDENT_BLOCK_BODY_V23_DOMAIN,
-    TRIDENT_BLOCK_BODY_V23_VERSION, TRIDENT_BLOCK_BODY_VERSION,
+    TRIDENT_BLOCK_BODY_V23_VERSION, TRIDENT_BLOCK_BODY_V24_DOMAIN, TRIDENT_BLOCK_BODY_V24_VERSION,
+    TRIDENT_BLOCK_BODY_VERSION,
+};
+pub use civic::{
+    CivicProposalKind, CivicProposalTx, CivicVoteChoice, CivicVoteTx, CIVIC_MAX_VOTING_PERIOD_MS,
+    CIVIC_MIN_VOTING_PERIOD_MS, CIVIC_PROPOSAL_DOMAIN, CIVIC_PROPOSAL_TITLE_MAX_BYTES,
+    CIVIC_VOTE_DOMAIN,
 };
 pub use community::{
     CommunityGrantKind, CommunityGrantMilestone, GrantRegistration, HubRegistration,
@@ -396,6 +403,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
         assert_eq!(block.id(), header.hash());
         assert_eq!(Block::compute_tx_root(&block.transactions), root);
@@ -579,6 +588,10 @@ mod ts_export {
         MissionRegistration::export_all().expect("export MissionRegistration");
         TreasuryDisbursement::export_all().expect("export TreasuryDisbursement");
         VestingUnlock::export_all().expect("export VestingUnlock");
+        CivicProposalKind::export_all().expect("export CivicProposalKind");
+        CivicProposalTx::export_all().expect("export CivicProposalTx");
+        CivicVoteChoice::export_all().expect("export CivicVoteChoice");
+        CivicVoteTx::export_all().expect("export CivicVoteTx");
         IssuedCurrencyCode::export_all().expect("export IssuedCurrencyCode");
         IssuedAmount::export_all().expect("export IssuedAmount");
         IssuedAssetId::export_all().expect("export IssuedAssetId");

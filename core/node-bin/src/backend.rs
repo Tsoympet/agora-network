@@ -45,6 +45,8 @@ use agora_state_machine::{
     load_native_supply_state, load_passport_attestation, load_passport_issuer_nonce,
     load_protocol_treasuries, load_protocol_treasury, load_reward_pool, load_treasury_controller,
     load_treasury_disbursement, load_treasury_nonce, load_validator,
+    list_civic_proposals, load_canonical_civic_summary, load_civic_author_nonce,
+    load_civic_ballot, load_civic_proposal, load_civic_voter_nonce,
     load_verified_trident_block_zero, load_vesting_nonce, load_vesting_schedules,
     load_vesting_unlock, load_vesting_unlocked, lookup_covenant_tx_location,
     lookup_data_commitment_location, lookup_drc_check_point, lookup_drc_escrow_point,
@@ -65,7 +67,9 @@ use agora_types::{
     DrcRegularKeyTx, DrcSignerListTx, DrcTicketCreateTx, DrcTrustLineIssuerControlTx,
     DrcTrustLineSetTx, GrantRegistration, Hash, HubRegistration, MissionRegistration,
     NativeAssetId, OutPoint, OvlExecutionTx, PassportAttestation, SignedStakeTx, TltCovenantTx,
-    Transaction, TreasuryDisbursement, TreasuryId, TxOut, VestingUnlock,
+    CivicProposalTx, CivicVoteTx, Transaction, TreasuryDisbursement, TreasuryId, TxOut,
+    VestingUnlock, CIVIC_MAX_VOTING_PERIOD_MS, CIVIC_MIN_VOTING_PERIOD_MS,
+    CIVIC_PROPOSAL_TITLE_MAX_BYTES,
     ACCOUNT_TRANSFER_DRC_TICKET_VERSION, DRC_ACCOUNT_POLICY_TICKET_TX_VERSION,
     DRC_DEPOSIT_PREAUTH_TICKET_TX_VERSION, DRC_PAYMENT_TICKET_VERSION,
     DRC_REGULAR_KEY_TICKET_TX_VERSION, DRC_SIGNER_LIST_TICKET_TX_VERSION, STAKE_TX_TICKET_VERSION,
@@ -559,6 +563,110 @@ pub(crate) fn admit_vesting_unlock(
         .lock()
         .map_err(|_| RpcError::Internal("mempool lock poisoned".into()))?;
     pool.admit_vesting_unlock(claim)
+        .map_err(|err| RpcError::Rejected(err.to_string()))
+}
+
+pub(crate) fn admit_civic_proposal(
+    store: &StateStore,
+    mempool: &Mutex<Mempool>,
+    proposal: CivicProposalTx,
+    auth: &TxAuthContext,
+) -> Result<Hash, RpcError> {
+    let signer =
+        agora_crypto::verify_civic_proposal_bound(&proposal, &auth.chain_id, &auth.genesis)
+            .map_err(|err| RpcError::Rejected(format!("invalid civic proposal: {err}")))?;
+    if signer != proposal.author {
+        return Err(RpcError::Rejected(
+            "civic proposal signer is not the author".into(),
+        ));
+    }
+    if proposal.version != 1 {
+        return Err(RpcError::Rejected(
+            "unsupported civic proposal version".into(),
+        ));
+    }
+    if proposal.author == Address::ZERO {
+        return Err(RpcError::Rejected(
+            "civic proposal author must be nonzero".into(),
+        ));
+    }
+    if proposal.title.is_empty() || proposal.title.len() > CIVIC_PROPOSAL_TITLE_MAX_BYTES {
+        return Err(RpcError::Rejected(
+            "civic proposal title length invalid".into(),
+        ));
+    }
+    if proposal.voting_period_ms < CIVIC_MIN_VOTING_PERIOD_MS
+        || proposal.voting_period_ms > CIVIC_MAX_VOTING_PERIOD_MS
+    {
+        return Err(RpcError::Rejected(
+            "civic voting period out of bounds".into(),
+        ));
+    }
+    if load_civic_proposal(store, &proposal.proposal_id())
+        .map_err(|err| RpcError::Internal(err.to_string()))?
+        .is_some()
+    {
+        return Ok(proposal.proposal_id());
+    }
+    let expected = load_civic_author_nonce(store, &proposal.author)
+        .map_err(|err| RpcError::Internal(err.to_string()))?;
+    if proposal.nonce != expected {
+        return Err(RpcError::Rejected("civic proposal nonce mismatch".into()));
+    }
+    let mut pool = mempool
+        .lock()
+        .map_err(|_| RpcError::Internal("mempool lock poisoned".into()))?;
+    pool.admit_civic_proposal(proposal)
+        .map_err(|err| RpcError::Rejected(err.to_string()))
+}
+
+pub(crate) fn admit_civic_vote(
+    store: &StateStore,
+    mempool: &Mutex<Mempool>,
+    vote: CivicVoteTx,
+    auth: &TxAuthContext,
+) -> Result<Hash, RpcError> {
+    let signer = agora_crypto::verify_civic_vote_bound(&vote, &auth.chain_id, &auth.genesis)
+        .map_err(|err| RpcError::Rejected(format!("invalid civic vote: {err}")))?;
+    if signer != vote.voter {
+        return Err(RpcError::Rejected(
+            "civic vote signer is not the voter".into(),
+        ));
+    }
+    if vote.version != 1 {
+        return Err(RpcError::Rejected("unsupported civic vote version".into()));
+    }
+    if vote.voter == Address::ZERO {
+        return Err(RpcError::Rejected("civic voter must be nonzero".into()));
+    }
+    if vote.proposal_id == Hash::ZERO {
+        return Err(RpcError::Rejected(
+            "civic vote proposal id must be nonzero".into(),
+        ));
+    }
+    if load_civic_ballot(store, &vote.proposal_id, &vote.voter)
+        .map_err(|err| RpcError::Internal(err.to_string()))?
+        .is_some()
+    {
+        return Ok(vote.vote_id());
+    }
+    let proposal = load_civic_proposal(store, &vote.proposal_id)
+        .map_err(|err| RpcError::Internal(err.to_string()))?
+        .ok_or_else(|| RpcError::Rejected("unknown civic proposal".into()))?;
+    if proposal.status != agora_state_machine::CanonicalCivicStatus::Voting {
+        return Err(RpcError::Rejected(
+            "civic proposal is not open for voting".into(),
+        ));
+    }
+    let expected = load_civic_voter_nonce(store, &vote.voter)
+        .map_err(|err| RpcError::Internal(err.to_string()))?;
+    if vote.nonce != expected {
+        return Err(RpcError::Rejected("civic vote nonce mismatch".into()));
+    }
+    let mut pool = mempool
+        .lock()
+        .map_err(|_| RpcError::Internal("mempool lock poisoned".into()))?;
+    pool.admit_civic_vote(vote)
         .map_err(|err| RpcError::Rejected(err.to_string()))
 }
 
@@ -2880,6 +2988,8 @@ impl RpcBackend for NodeBackend {
             mission_registrations,
             treasury_disbursements,
             vesting_unlocks,
+            civic_proposals,
+            civic_votes,
         ) = {
             let pool = self
                 .mempool
@@ -2934,6 +3044,8 @@ impl RpcBackend for NodeBackend {
                 pool.select_mission_registrations(DEFAULT_TEMPLATE_TX_LIMIT),
                 pool.select_treasury_disbursements(DEFAULT_TEMPLATE_TX_LIMIT),
                 pool.select_vesting_unlocks(DEFAULT_TEMPLATE_TX_LIMIT),
+                pool.select_civic_proposals(DEFAULT_TEMPLATE_TX_LIMIT),
+                pool.select_civic_votes(DEFAULT_TEMPLATE_TX_LIMIT),
             )
         };
         self.append_local_evm_executions(&mut ovl_executions);
@@ -2976,6 +3088,8 @@ impl RpcBackend for NodeBackend {
                     mission_registrations: &mission_registrations,
                     treasury_disbursements: &treasury_disbursements,
                     vesting_unlocks: &vesting_unlocks,
+                    civic_proposals: &civic_proposals,
+                    civic_votes: &civic_votes,
                 },
             )
             .map_err(|e| RpcError::Internal(e.to_string()))
@@ -3593,6 +3707,112 @@ impl RpcBackend for NodeBackend {
         Ok(json!({
             "beneficiary": beneficiary.to_hex(),
             "nonce": nonce,
+        }))
+    }
+
+    fn submit_civic_proposal(&mut self, proposal: CivicProposalTx) -> Result<Hash, RpcError> {
+        let auth = self.tx_auth();
+        let id = admit_civic_proposal(&self.store, &self.mempool, proposal.clone(), &auth)?;
+        if let Some(net) = &self.net {
+            if let Err(err) = net.publish_message(NetworkMessage::CivicProposal(proposal)) {
+                return Err(RpcError::Internal(err.to_string()));
+            }
+        }
+        Ok(id)
+    }
+
+    fn get_civic_proposal(&self, proposal_id: &Hash) -> Result<Value, RpcError> {
+        {
+            let pool = self
+                .mempool
+                .lock()
+                .map_err(|_| RpcError::Internal("mempool lock poisoned".into()))?;
+            if let Some(proposal) = pool.get_civic_proposal(proposal_id) {
+                return Ok(json!({
+                    "proposal_id": proposal_id.to_hex(),
+                    "status": "pending",
+                    "proposal": proposal,
+                }));
+            }
+        }
+        match load_civic_proposal(self.store.as_ref(), proposal_id)
+            .map_err(|e| RpcError::Internal(e.to_string()))?
+        {
+            Some(proposal) => Ok(json!({
+                "proposal_id": proposal_id.to_hex(),
+                "status": "accepted",
+                "proposal": proposal,
+            })),
+            None => Ok(json!({
+                "proposal_id": proposal_id.to_hex(),
+                "status": "unknown",
+                "proposal": null,
+            })),
+        }
+    }
+
+    fn get_civic_author_nonce(&self, author: &Address) -> Result<Value, RpcError> {
+        let nonce = load_civic_author_nonce(self.store.as_ref(), author)
+            .map_err(|e| RpcError::Internal(e.to_string()))?;
+        Ok(json!({
+            "author": author.to_hex(),
+            "nonce": nonce,
+        }))
+    }
+
+    fn list_civic_proposals(&self, limit: usize) -> Result<Value, RpcError> {
+        let proposals = list_civic_proposals(self.store.as_ref(), limit)
+            .map_err(|e| RpcError::Internal(e.to_string()))?;
+        Ok(json!({ "proposals": proposals }))
+    }
+
+    fn submit_civic_vote(&mut self, vote: CivicVoteTx) -> Result<Hash, RpcError> {
+        let auth = self.tx_auth();
+        let id = admit_civic_vote(&self.store, &self.mempool, vote.clone(), &auth)?;
+        if let Some(net) = &self.net {
+            if let Err(err) = net.publish_message(NetworkMessage::CivicVote(vote)) {
+                return Err(RpcError::Internal(err.to_string()));
+            }
+        }
+        Ok(id)
+    }
+
+    fn get_civic_ballot(&self, proposal_id: &Hash, voter: &Address) -> Result<Value, RpcError> {
+        match load_civic_ballot(self.store.as_ref(), proposal_id, voter)
+            .map_err(|e| RpcError::Internal(e.to_string()))?
+        {
+            Some(ballot) => Ok(json!({
+                "proposal_id": proposal_id.to_hex(),
+                "voter": voter.to_hex(),
+                "status": "accepted",
+                "ballot": ballot,
+            })),
+            None => Ok(json!({
+                "proposal_id": proposal_id.to_hex(),
+                "voter": voter.to_hex(),
+                "status": "unknown",
+                "ballot": null,
+            })),
+        }
+    }
+
+    fn get_civic_voter_nonce(&self, voter: &Address) -> Result<Value, RpcError> {
+        let nonce = load_civic_voter_nonce(self.store.as_ref(), voter)
+            .map_err(|e| RpcError::Internal(e.to_string()))?;
+        Ok(json!({
+            "voter": voter.to_hex(),
+            "nonce": nonce,
+        }))
+    }
+
+    fn get_civic_summary(&self) -> Result<Value, RpcError> {
+        let summary = load_canonical_civic_summary(self.store.as_ref())
+            .map_err(|e| RpcError::Internal(e.to_string()))?;
+        Ok(json!({
+            "version": summary.version,
+            "root": summary.root.to_hex(),
+            "proposal_count": summary.proposal_count,
+            "ballot_count": summary.ballot_count,
         }))
     }
 

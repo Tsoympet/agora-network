@@ -12,8 +12,9 @@ use agora_types::{
     DrcPaymentChannelCreateTx, DrcPaymentChannelFundTx, DrcPaymentTx, DrcRegularKeyTx,
     DrcSignerListTx, DrcTicketCreateTx, DrcTrustLineIssuerControlTx, DrcTrustLineSetTx,
     GrantRegistration, Hash, HubRegistration, MissionRegistration, NativeAssetId, OutPoint,
-    OvlExecutionTx, PassportAttestation, SignedStakeTx, TltCovenantTx, Transaction,
-    TreasuryDisbursement, TreasuryId, VestingUnlock, ACCOUNT_TRANSFER_DRC_TICKET_VERSION,
+    CivicProposalTx, CivicVoteTx, OvlExecutionTx, PassportAttestation, SignedStakeTx,
+    TltCovenantTx, Transaction, TreasuryDisbursement, TreasuryId, VestingUnlock,
+    ACCOUNT_TRANSFER_DRC_TICKET_VERSION,
     DRC_ACCOUNT_POLICY_TICKET_TX_VERSION, DRC_CHECK_CANCEL_TICKET_VERSION,
     DRC_CHECK_CASH_TICKET_VERSION, DRC_CHECK_CREATE_TICKET_VERSION,
     DRC_DEPOSIT_PREAUTH_TICKET_TX_VERSION, DRC_ESCROW_CANCEL_TICKET_VERSION,
@@ -45,6 +46,8 @@ mod persist;
 mod treasury_lane;
 #[path = "trust_line_lane.rs"]
 mod trust_line_lane;
+#[path = "civic_lane.rs"]
+mod civic_lane;
 #[path = "vesting_lane.rs"]
 mod vesting_lane;
 pub use persist::{mempool_persist_path, mempool_wal_path, MempoolKv};
@@ -133,6 +136,10 @@ pub struct Mempool {
     reserved_treasury_ids: HashMap<TreasuryId, Hash>,
     vesting_unlocks: HashMap<Hash, VestingUnlock>,
     reserved_vesting_beneficiaries: HashMap<Address, Hash>,
+    civic_proposals: HashMap<Hash, CivicProposalTx>,
+    reserved_civic_authors: HashMap<Address, Hash>,
+    civic_votes: HashMap<Hash, CivicVoteTx>,
+    reserved_civic_voters: HashMap<Address, Hash>,
     pending_native_offer_lock: HashMap<Address, u64>,
     pending_issued_offer_reserve: HashMap<(Address, Hash), u64>,
     reserved_asset_policy_assets: HashMap<Hash, Hash>,
@@ -235,6 +242,10 @@ impl Mempool {
             reserved_treasury_ids: HashMap::new(),
             vesting_unlocks: HashMap::new(),
             reserved_vesting_beneficiaries: HashMap::new(),
+            civic_proposals: HashMap::new(),
+            reserved_civic_authors: HashMap::new(),
+            civic_votes: HashMap::new(),
+            reserved_civic_voters: HashMap::new(),
             pending_native_offer_lock: HashMap::new(),
             pending_issued_offer_reserve: HashMap::new(),
             reserved_asset_policy_assets: HashMap::new(),
@@ -289,6 +300,8 @@ impl Mempool {
             + self.mission_registrations.len()
             + self.treasury_disbursements.len()
             + self.vesting_unlocks.len()
+            + self.civic_proposals.len()
+            + self.civic_votes.len()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -1576,8 +1589,9 @@ impl Mempool {
             COMPACT_LANE_DRC_POLICY, COMPACT_LANE_DRC_PREAUTH, COMPACT_LANE_DRC_REGULAR_KEY,
             COMPACT_LANE_DRC_SIGNER_LIST, COMPACT_LANE_DRC_TICKET, COMPACT_LANE_DRC_TRUST_LINE,
             COMPACT_LANE_GRANT, COMPACT_LANE_HUB, COMPACT_LANE_MISSION, COMPACT_LANE_OVL_EXECUTION,
-            COMPACT_LANE_PASSPORT, COMPACT_LANE_STAKE, COMPACT_LANE_TLT_COVENANT,
-            COMPACT_LANE_TREASURY, COMPACT_LANE_UTXO, COMPACT_LANE_VESTING,
+            COMPACT_LANE_CIVIC_PROPOSAL, COMPACT_LANE_CIVIC_VOTE, COMPACT_LANE_PASSPORT,
+            COMPACT_LANE_STAKE, COMPACT_LANE_TLT_COVENANT, COMPACT_LANE_TREASURY, COMPACT_LANE_UTXO,
+            COMPACT_LANE_VESTING,
         };
         match kind {
             COMPACT_LANE_UTXO => map_by_short_id(&self.txs, short_id)
@@ -1711,6 +1725,12 @@ impl Mempool {
             COMPACT_LANE_VESTING => map_by_short_id(&self.vesting_unlocks, short_id)
                 .cloned()
                 .map(Item::Vesting),
+            COMPACT_LANE_CIVIC_PROPOSAL => map_by_short_id(&self.civic_proposals, short_id)
+                .cloned()
+                .map(Item::CivicProposal),
+            COMPACT_LANE_CIVIC_VOTE => map_by_short_id(&self.civic_votes, short_id)
+                .cloned()
+                .map(Item::CivicVote),
             _ => None,
         }
     }
@@ -2070,6 +2090,7 @@ impl Mempool {
         self.evict_community_registrations_from_block(block);
         self.evict_treasury_disbursements_from_block(block);
         self.evict_vesting_unlocks_from_block(block);
+        self.evict_civic_from_block(block);
         for tx in &block.drc_account_policies {
             consumed_account_nonces.insert((NativeAssetId::DRC, tx.account));
             let id = tx.policy_tx_id();
@@ -2560,6 +2581,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
         pool.evict_for_block(&block);
         assert!(!pool.contains(&included.tx_id()));
@@ -2650,6 +2673,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
         pool.evict_for_block(&block);
         assert!(!pool.contains(&account_id));
@@ -3480,6 +3505,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
         pool.evict_for_block(&block);
         assert!(!pool.pending_check_create(&id));
