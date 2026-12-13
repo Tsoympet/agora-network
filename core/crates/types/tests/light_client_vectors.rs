@@ -473,7 +473,8 @@ fn stake_tx_v1_bond_signing_bytes_are_locked() {
 #[test]
 fn civic_proposal_and_vote_signing_bytes_are_locked() {
     use agora_types::{
-        CivicProposalKind, CivicProposalTx, CivicVoteChoice, CivicVoteTx, CIVIC_MIN_VOTING_PERIOD_MS,
+        CivicProposalKind, CivicProposalTx, CivicVoteChoice, CivicVoteTx,
+        CIVIC_MIN_VOTING_PERIOD_MS,
     };
     let proposal = CivicProposalTx::unsigned(
         addr(1),

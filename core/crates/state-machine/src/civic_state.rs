@@ -32,7 +32,9 @@ const ECCLESIA_QUORUM_BPS: u64 = 4_000;
 const ECCLESIA_PASS_BPS: u64 = 5_000;
 const ECCLESIA_VETO_BPS: u64 = 3_340;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, BorshSerialize, BorshDeserialize, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, BorshSerialize, BorshDeserialize, Serialize, Deserialize,
+)]
 pub enum CanonicalCivicStatus {
     Voting,
     Passed,
@@ -73,7 +75,9 @@ pub struct CanonicalCivicBallot {
     pub nonce: u64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, BorshSerialize, BorshDeserialize, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, BorshSerialize, BorshDeserialize, Serialize, Deserialize,
+)]
 pub struct CanonicalCivicSummary {
     pub version: u32,
     pub root: Hash,
@@ -201,8 +205,10 @@ pub fn load_civic_ballot(
     proposal_id: &Hash,
     voter: &Address,
 ) -> Result<Option<CanonicalCivicBallot>, StateError> {
-    let Some(bytes) =
-        store.get_cf(ColumnFamily::Meta, &civic_ballot_record_key(proposal_id, voter))?
+    let Some(bytes) = store.get_cf(
+        ColumnFamily::Meta,
+        &civic_ballot_record_key(proposal_id, voter),
+    )?
     else {
         return Ok(None);
     };
@@ -286,10 +292,7 @@ fn finalize_status(proposal: &CanonicalCivicProposal) -> CanonicalCivicStatus {
     }
 }
 
-pub fn maybe_finalize_civic_proposal(
-    proposal: &mut CanonicalCivicProposal,
-    now_ms: u64,
-) -> bool {
+pub fn maybe_finalize_civic_proposal(proposal: &mut CanonicalCivicProposal, now_ms: u64) -> bool {
     if proposal.status != CanonicalCivicStatus::Voting || now_ms < proposal.voting_end_ms {
         return false;
     }
@@ -445,9 +448,12 @@ pub fn apply_civic_vote_into(
     if raw_balance == 0 {
         return Err(invalid("civic voter has zero TLT UTXO balance"));
     }
-    let (_capped, weight, _whale) =
-        effective_votes_for(raw_balance, proposal.eligible_tlt_supply, &WhaleCapConfig::default())
-            .map_err(|e| invalid(e.to_string()))?;
+    let (_capped, weight, _whale) = effective_votes_for(
+        raw_balance,
+        proposal.eligible_tlt_supply,
+        &WhaleCapConfig::default(),
+    )
+    .map_err(|e| invalid(e.to_string()))?;
     if weight == 0 {
         return Err(invalid("civic vote weight is zero after quadratic map"));
     }
@@ -530,10 +536,10 @@ pub fn apply_civic_vote_into(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use agora_crypto::{sign_civic_proposal_bound, sign_civic_vote_bound, KeyPair};
-    use agora_types::{Amount, OutPoint};
     use crate::apply::TxAuthContext;
     use crate::utxo::outpoint_key;
+    use agora_crypto::{sign_civic_proposal_bound, sign_civic_vote_bound, KeyPair};
+    use agora_types::{Amount, OutPoint};
 
     fn auth() -> TxAuthContext {
         TxAuthContext {

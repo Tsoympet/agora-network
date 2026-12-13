@@ -4,26 +4,28 @@ use std::sync::Mutex;
 
 use agora_types::{
     resolve_drc_account_sequence, sequence_signals_rbf, AccountTransfer, Address, Block,
-    DataCommitmentAuthorization, DrcAccountPolicyTx, DrcAccountSequence, DrcCheckCancelTx,
-    DrcCheckCashTx, DrcCheckCreateTx, DrcDepositPreauthAction, DrcDepositPreauthTx,
-    DrcEscrowCancelTx, DrcEscrowCreateTx, DrcEscrowFinishTx, DrcIssuedAssetPolicySetTx,
-    DrcIssuedClawbackTx, DrcIssuedTransferTx, DrcMultisignBlockAttachment, DrcOfferCancelTx,
-    DrcOfferCreateTx, DrcPaymentChannelClaimTx, DrcPaymentChannelCloseTx,
-    DrcPaymentChannelCreateTx, DrcPaymentChannelFundTx, DrcPaymentTx, DrcRegularKeyTx,
-    DrcSignerListTx, DrcTicketCreateTx, DrcTrustLineIssuerControlTx, DrcTrustLineSetTx,
-    GrantRegistration, Hash, HubRegistration, MissionRegistration, NativeAssetId, OutPoint,
-    CivicProposalTx, CivicVoteTx, OvlExecutionTx, PassportAttestation, SignedStakeTx,
-    TltCovenantTx, Transaction, TreasuryDisbursement, TreasuryId, VestingUnlock,
-    ACCOUNT_TRANSFER_DRC_TICKET_VERSION,
-    DRC_ACCOUNT_POLICY_TICKET_TX_VERSION, DRC_CHECK_CANCEL_TICKET_VERSION,
-    DRC_CHECK_CASH_TICKET_VERSION, DRC_CHECK_CREATE_TICKET_VERSION,
-    DRC_DEPOSIT_PREAUTH_TICKET_TX_VERSION, DRC_ESCROW_CANCEL_TICKET_VERSION,
-    DRC_ESCROW_CREATE_TICKET_VERSION, DRC_ESCROW_FINISH_TICKET_VERSION, DRC_PAYMENT_TICKET_VERSION,
+    CivicProposalTx, CivicVoteTx, DataCommitmentAuthorization, DrcAccountPolicyTx,
+    DrcAccountSequence, DrcCheckCancelTx, DrcCheckCashTx, DrcCheckCreateTx,
+    DrcDepositPreauthAction, DrcDepositPreauthTx, DrcEscrowCancelTx, DrcEscrowCreateTx,
+    DrcEscrowFinishTx, DrcIssuedAssetPolicySetTx, DrcIssuedClawbackTx, DrcIssuedTransferTx,
+    DrcMultisignBlockAttachment, DrcOfferCancelTx, DrcOfferCreateTx, DrcPaymentChannelClaimTx,
+    DrcPaymentChannelCloseTx, DrcPaymentChannelCreateTx, DrcPaymentChannelFundTx, DrcPaymentTx,
+    DrcRegularKeyTx, DrcSignerListTx, DrcTicketCreateTx, DrcTrustLineIssuerControlTx,
+    DrcTrustLineSetTx, GrantRegistration, Hash, HubRegistration, MissionRegistration,
+    NativeAssetId, OutPoint, OvlExecutionTx, PassportAttestation, SignedStakeTx, TltCovenantTx,
+    Transaction, TreasuryDisbursement, TreasuryId, VestingUnlock,
+    ACCOUNT_TRANSFER_DRC_TICKET_VERSION, DRC_ACCOUNT_POLICY_TICKET_TX_VERSION,
+    DRC_CHECK_CANCEL_TICKET_VERSION, DRC_CHECK_CASH_TICKET_VERSION,
+    DRC_CHECK_CREATE_TICKET_VERSION, DRC_DEPOSIT_PREAUTH_TICKET_TX_VERSION,
+    DRC_ESCROW_CANCEL_TICKET_VERSION, DRC_ESCROW_CREATE_TICKET_VERSION,
+    DRC_ESCROW_FINISH_TICKET_VERSION, DRC_PAYMENT_TICKET_VERSION,
     DRC_REGULAR_KEY_TICKET_TX_VERSION, DRC_SIGNER_LIST_TICKET_TX_VERSION, STAKE_TX_TICKET_VERSION,
 };
 
 use crate::P2pError;
 
+#[path = "civic_lane.rs"]
+mod civic_lane;
 #[path = "community_lane.rs"]
 mod community_lane;
 #[path = "da_lane.rs"]
@@ -46,8 +48,6 @@ mod persist;
 mod treasury_lane;
 #[path = "trust_line_lane.rs"]
 mod trust_line_lane;
-#[path = "civic_lane.rs"]
-mod civic_lane;
 #[path = "vesting_lane.rs"]
 mod vesting_lane;
 pub use persist::{mempool_persist_path, mempool_wal_path, MempoolKv};
@@ -1577,11 +1577,12 @@ impl Mempool {
         short_id: &[u8; 8],
     ) -> Option<crate::typed_compact::CompactLaneItem> {
         use crate::typed_compact::{
-            CompactLaneItem as Item, COMPACT_LANE_ACCOUNT, COMPACT_LANE_DATA_COMMITMENT,
-            COMPACT_LANE_DRC_ASSET_POLICY, COMPACT_LANE_DRC_CHANNEL_CLAIM,
-            COMPACT_LANE_DRC_CHANNEL_CLOSE, COMPACT_LANE_DRC_CHANNEL_CREATE,
-            COMPACT_LANE_DRC_CHANNEL_FUND, COMPACT_LANE_DRC_CHECK_CANCEL,
-            COMPACT_LANE_DRC_CHECK_CASH, COMPACT_LANE_DRC_CHECK_CREATE, COMPACT_LANE_DRC_CLAWBACK,
+            CompactLaneItem as Item, COMPACT_LANE_ACCOUNT, COMPACT_LANE_CIVIC_PROPOSAL,
+            COMPACT_LANE_CIVIC_VOTE, COMPACT_LANE_DATA_COMMITMENT, COMPACT_LANE_DRC_ASSET_POLICY,
+            COMPACT_LANE_DRC_CHANNEL_CLAIM, COMPACT_LANE_DRC_CHANNEL_CLOSE,
+            COMPACT_LANE_DRC_CHANNEL_CREATE, COMPACT_LANE_DRC_CHANNEL_FUND,
+            COMPACT_LANE_DRC_CHECK_CANCEL, COMPACT_LANE_DRC_CHECK_CASH,
+            COMPACT_LANE_DRC_CHECK_CREATE, COMPACT_LANE_DRC_CLAWBACK,
             COMPACT_LANE_DRC_ESCROW_CANCEL, COMPACT_LANE_DRC_ESCROW_CREATE,
             COMPACT_LANE_DRC_ESCROW_FINISH, COMPACT_LANE_DRC_ISSUED_TRANSFER,
             COMPACT_LANE_DRC_ISSUER_CONTROL, COMPACT_LANE_DRC_MULTISIGN,
@@ -1589,9 +1590,8 @@ impl Mempool {
             COMPACT_LANE_DRC_POLICY, COMPACT_LANE_DRC_PREAUTH, COMPACT_LANE_DRC_REGULAR_KEY,
             COMPACT_LANE_DRC_SIGNER_LIST, COMPACT_LANE_DRC_TICKET, COMPACT_LANE_DRC_TRUST_LINE,
             COMPACT_LANE_GRANT, COMPACT_LANE_HUB, COMPACT_LANE_MISSION, COMPACT_LANE_OVL_EXECUTION,
-            COMPACT_LANE_CIVIC_PROPOSAL, COMPACT_LANE_CIVIC_VOTE, COMPACT_LANE_PASSPORT,
-            COMPACT_LANE_STAKE, COMPACT_LANE_TLT_COVENANT, COMPACT_LANE_TREASURY, COMPACT_LANE_UTXO,
-            COMPACT_LANE_VESTING,
+            COMPACT_LANE_PASSPORT, COMPACT_LANE_STAKE, COMPACT_LANE_TLT_COVENANT,
+            COMPACT_LANE_TREASURY, COMPACT_LANE_UTXO, COMPACT_LANE_VESTING,
         };
         match kind {
             COMPACT_LANE_UTXO => map_by_short_id(&self.txs, short_id)

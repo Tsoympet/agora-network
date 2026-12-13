@@ -3,15 +3,15 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::{
-    AccountTransfer, DataCommitmentAuthorization, DrcAccountPolicyTx, DrcCheckCancelTx,
-    DrcCheckCashTx, DrcCheckCreateTx, DrcDepositPreauthTx, DrcEscrowCancelTx, DrcEscrowCreateTx,
-    DrcEscrowFinishTx, DrcIssuedAssetPolicySetTx, DrcIssuedClawbackTx, DrcIssuedTransferTx,
-    DrcMultisignBlockAttachment, DrcOfferCancelTx, DrcOfferCreateTx, DrcPaymentChannelClaimTx,
-    DrcPaymentChannelCloseTx, DrcPaymentChannelCreateTx, DrcPaymentChannelFundTx, DrcPaymentTx,
-    DrcRegularKeyTx, DrcSignerListTx, DrcTicketCreateTx, DrcTrustLineIssuerControlTx,
-    DrcTrustLineSetTx, GrantRegistration, Hash, HubRegistration, MissionRegistration,
-    CivicProposalTx, CivicVoteTx, OvlExecutionTx, PassportAttestation, SignedStakeTx,
-    TltCovenantTx, Transaction, TreasuryDisbursement, VestingUnlock,
+    AccountTransfer, CivicProposalTx, CivicVoteTx, DataCommitmentAuthorization, DrcAccountPolicyTx,
+    DrcCheckCancelTx, DrcCheckCashTx, DrcCheckCreateTx, DrcDepositPreauthTx, DrcEscrowCancelTx,
+    DrcEscrowCreateTx, DrcEscrowFinishTx, DrcIssuedAssetPolicySetTx, DrcIssuedClawbackTx,
+    DrcIssuedTransferTx, DrcMultisignBlockAttachment, DrcOfferCancelTx, DrcOfferCreateTx,
+    DrcPaymentChannelClaimTx, DrcPaymentChannelCloseTx, DrcPaymentChannelCreateTx,
+    DrcPaymentChannelFundTx, DrcPaymentTx, DrcRegularKeyTx, DrcSignerListTx, DrcTicketCreateTx,
+    DrcTrustLineIssuerControlTx, DrcTrustLineSetTx, GrantRegistration, Hash, HubRegistration,
+    MissionRegistration, OvlExecutionTx, PassportAttestation, SignedStakeTx, TltCovenantTx,
+    Transaction, TreasuryDisbursement, VestingUnlock,
 };
 
 /// Explicit version/domain for bodies carrying native DRC offer operations.
@@ -610,11 +610,7 @@ impl Block {
                 .iter()
                 .map(CivicProposalTx::proposal_id)
                 .collect();
-            let vote_ids: Vec<Hash> = self
-                .civic_votes
-                .iter()
-                .map(CivicVoteTx::vote_id)
-                .collect();
+            let vote_ids: Vec<Hash> = self.civic_votes.iter().map(CivicVoteTx::vote_id).collect();
             inner = Hash::hash_borsh(&(
                 TRIDENT_BLOCK_BODY_V24_DOMAIN,
                 TRIDENT_BLOCK_BODY_V24_VERSION,

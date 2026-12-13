@@ -142,12 +142,8 @@ mod tests {
     }
 
     fn vote(nonce: u64) -> CivicVoteTx {
-        let mut tx = CivicVoteTx::unsigned(
-            Address([3; 20]),
-            Hash([4; 32]),
-            CivicVoteChoice::Yes,
-            nonce,
-        );
+        let mut tx =
+            CivicVoteTx::unsigned(Address([3; 20]), Hash([4; 32]), CivicVoteChoice::Yes, nonce);
         tx.public_key = vec![1; 33];
         tx.signature = vec![2; 64];
         tx

@@ -12,15 +12,15 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use agora_types::{
-    AccountTransfer, DataCommitmentAuthorization, DrcAccountPolicyTx, DrcCheckCancelTx,
-    DrcCheckCashTx, DrcCheckCreateTx, DrcDepositPreauthTx, DrcEscrowCancelTx, DrcEscrowCreateTx,
-    DrcEscrowFinishTx, DrcIssuedAssetPolicySetTx, DrcIssuedClawbackTx, DrcIssuedTransferTx,
-    DrcMultisignBlockAttachment, DrcOfferCancelTx, DrcOfferCreateTx, DrcPaymentChannelClaimTx,
-    DrcPaymentChannelCloseTx, DrcPaymentChannelCreateTx, DrcPaymentChannelFundTx, DrcPaymentTx,
-    DrcRegularKeyTx, DrcSignerListTx, DrcTicketCreateTx, DrcTrustLineIssuerControlTx,
-    DrcTrustLineSetTx, GrantRegistration, HubRegistration, MissionRegistration, OvlExecutionTx,
-    CivicProposalTx, CivicVoteTx, PassportAttestation, SignedStakeTx, TltCovenantTx, Transaction,
-    TreasuryDisbursement, VestingUnlock,
+    AccountTransfer, CivicProposalTx, CivicVoteTx, DataCommitmentAuthorization, DrcAccountPolicyTx,
+    DrcCheckCancelTx, DrcCheckCashTx, DrcCheckCreateTx, DrcDepositPreauthTx, DrcEscrowCancelTx,
+    DrcEscrowCreateTx, DrcEscrowFinishTx, DrcIssuedAssetPolicySetTx, DrcIssuedClawbackTx,
+    DrcIssuedTransferTx, DrcMultisignBlockAttachment, DrcOfferCancelTx, DrcOfferCreateTx,
+    DrcPaymentChannelClaimTx, DrcPaymentChannelCloseTx, DrcPaymentChannelCreateTx,
+    DrcPaymentChannelFundTx, DrcPaymentTx, DrcRegularKeyTx, DrcSignerListTx, DrcTicketCreateTx,
+    DrcTrustLineIssuerControlTx, DrcTrustLineSetTx, GrantRegistration, HubRegistration,
+    MissionRegistration, OvlExecutionTx, PassportAttestation, SignedStakeTx, TltCovenantTx,
+    Transaction, TreasuryDisbursement, VestingUnlock,
 };
 use borsh::{BorshDeserialize, BorshSerialize};
 use tracing::warn;

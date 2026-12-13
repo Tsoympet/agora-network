@@ -547,15 +547,14 @@ mod tests {
         assert_eq!(vesting.encode()[0], 42);
         assert_eq!(NetworkMessage::decode(&vesting.encode()).unwrap(), vesting);
 
-        let civic_proposal =
-            NetworkMessage::CivicProposal(agora_types::CivicProposalTx::unsigned(
-                Address([1; 20]),
-                "signal".into(),
-                Hash([2; 32]),
-                agora_types::CivicProposalKind::TextSignal,
-                agora_types::CIVIC_MIN_VOTING_PERIOD_MS,
-                0,
-            ));
+        let civic_proposal = NetworkMessage::CivicProposal(agora_types::CivicProposalTx::unsigned(
+            Address([1; 20]),
+            "signal".into(),
+            Hash([2; 32]),
+            agora_types::CivicProposalKind::TextSignal,
+            agora_types::CIVIC_MIN_VOTING_PERIOD_MS,
+            0,
+        ));
         assert_eq!(civic_proposal.encode()[0], 43);
         assert_eq!(
             NetworkMessage::decode(&civic_proposal.encode()).unwrap(),

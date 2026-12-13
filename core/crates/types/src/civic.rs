@@ -35,7 +35,17 @@ pub enum CivicProposalKind {
 
 /// Ballot choice (Cosmos-style, including NoWithVeto).
 #[derive(
-    Clone, Copy, PartialEq, Eq, Debug, Hash, BorshSerialize, BorshDeserialize, Serialize, Deserialize, TS,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Debug,
+    Hash,
+    BorshSerialize,
+    BorshDeserialize,
+    Serialize,
+    Deserialize,
+    TS,
 )]
 #[ts(export)]
 pub enum CivicVoteChoice {
@@ -173,10 +183,7 @@ mod tests {
             0,
         );
         let bytes = borsh::to_vec(&proposal).unwrap();
-        assert_eq!(
-            CivicProposalTx::try_from_slice(&bytes).unwrap(),
-            proposal
-        );
+        assert_eq!(CivicProposalTx::try_from_slice(&bytes).unwrap(), proposal);
         let unsigned_id = proposal.proposal_id();
         proposal.signature = vec![9; 64];
         assert_ne!(proposal.proposal_id(), unsigned_id);
@@ -185,12 +192,8 @@ mod tests {
             proposal.signing_bytes_bound("agora-testnet", &Hash::ZERO)
         );
 
-        let mut vote = CivicVoteTx::unsigned(
-            Address([3; 20]),
-            Hash([4; 32]),
-            CivicVoteChoice::Yes,
-            1,
-        );
+        let mut vote =
+            CivicVoteTx::unsigned(Address([3; 20]), Hash([4; 32]), CivicVoteChoice::Yes, 1);
         let vote_bytes = borsh::to_vec(&vote).unwrap();
         assert_eq!(CivicVoteTx::try_from_slice(&vote_bytes).unwrap(), vote);
         let unsigned_vote = vote.vote_id();

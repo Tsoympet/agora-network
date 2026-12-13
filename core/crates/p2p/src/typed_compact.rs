@@ -6,15 +6,16 @@
 //! or unknown kind falls back to GetBlock.
 
 use agora_types::{
-    AccountTransfer, Block, BlockHeader, DataCommitmentAuthorization, DrcAccountPolicyTx,
-    DrcCheckCancelTx, DrcCheckCashTx, DrcCheckCreateTx, DrcDepositPreauthTx, DrcEscrowCancelTx,
-    DrcEscrowCreateTx, DrcEscrowFinishTx, DrcIssuedAssetPolicySetTx, DrcIssuedClawbackTx,
-    DrcIssuedTransferTx, DrcMultisignBlockAttachment, DrcOfferCancelTx, DrcOfferCreateTx,
-    DrcPaymentChannelClaimTx, DrcPaymentChannelCloseTx, DrcPaymentChannelCreateTx,
-    DrcPaymentChannelFundTx, DrcPaymentTx, DrcRegularKeyTx, DrcSignerListTx, DrcTicketCreateTx,
-    DrcTrustLineIssuerControlTx, DrcTrustLineSetTx, GrantRegistration, Hash, HubRegistration,
-    CivicProposalTx, CivicVoteTx, MissionRegistration, OvlExecutionTx, PassportAttestation,
-    SignedStakeTx, TltCovenantTx, Transaction, TreasuryDisbursement, VestingUnlock,
+    AccountTransfer, Block, BlockHeader, CivicProposalTx, CivicVoteTx, DataCommitmentAuthorization,
+    DrcAccountPolicyTx, DrcCheckCancelTx, DrcCheckCashTx, DrcCheckCreateTx, DrcDepositPreauthTx,
+    DrcEscrowCancelTx, DrcEscrowCreateTx, DrcEscrowFinishTx, DrcIssuedAssetPolicySetTx,
+    DrcIssuedClawbackTx, DrcIssuedTransferTx, DrcMultisignBlockAttachment, DrcOfferCancelTx,
+    DrcOfferCreateTx, DrcPaymentChannelClaimTx, DrcPaymentChannelCloseTx,
+    DrcPaymentChannelCreateTx, DrcPaymentChannelFundTx, DrcPaymentTx, DrcRegularKeyTx,
+    DrcSignerListTx, DrcTicketCreateTx, DrcTrustLineIssuerControlTx, DrcTrustLineSetTx,
+    GrantRegistration, Hash, HubRegistration, MissionRegistration, OvlExecutionTx,
+    PassportAttestation, SignedStakeTx, TltCovenantTx, Transaction, TreasuryDisbursement,
+    VestingUnlock,
 };
 use borsh::{BorshDeserialize, BorshSerialize};
 

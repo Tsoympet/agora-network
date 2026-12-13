@@ -1953,10 +1953,7 @@ impl RpcBackend for InMemoryBackend {
         Ok(json!({ "proposals": [] }))
     }
 
-    fn submit_civic_vote(
-        &mut self,
-        _vote: agora_types::CivicVoteTx,
-    ) -> Result<Hash, RpcError> {
+    fn submit_civic_vote(&mut self, _vote: agora_types::CivicVoteTx) -> Result<Hash, RpcError> {
         Err(RpcError::Rejected(
             "in-memory backend does not admit civic votes".into(),
         ))

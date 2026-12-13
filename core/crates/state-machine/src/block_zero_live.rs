@@ -18,8 +18,8 @@ use crate::accounts::put_account_into;
 use crate::block_zero::{
     BlockZeroAllocation, TridentBlockZeroState, TridentBlockZeroStorageRecord,
 };
-use crate::columns::{meta_keys, ColumnFamily};
 use crate::civic_state::init_canonical_civic_into;
+use crate::columns::{meta_keys, ColumnFamily};
 use crate::community_state::init_canonical_community_into;
 use crate::error::StateError;
 use crate::governance_state::init_trident_governance_into;
