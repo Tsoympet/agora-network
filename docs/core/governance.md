@@ -1,14 +1,11 @@
 # Civic governance (`agora-governance`)
 
-> **Status: administrative prototype.** The engine + JSON-RPC surface today are
-> **local node Meta-CF state**, not secured blockchain governance. RPC callers
-> supply voter address, claimed balances/supply, and slots; votes are not signed,
-> deposits are not locked UTXOs, tallies can run before deadlines, and most
-> “executed” proposals have no protocol side effects. Different nodes can diverge.
-> Before calling this on-chain governance it needs signed governance txs, consensus
-> balance snapshots, locked deposits, height deadlines, deterministic execution,
-> governance state roots, and block-replicated state. See the deferred list in
-> [`PATH_TO_COMPLETE_CHAIN.md`](../governance/PATH_TO_COMPLETE_CHAIN.md).
+> **Status: split surface.** Unsigned `CivicSnapshot` + forum / `agora_castGovVote`
+> JSON-RPC remain **local-admin** Meta-CF (trusted caller, caller-supplied weight).
+> Honest on-chain Ecclesia votes use protocol **v33** `CivicProposalTx` /
+> `CivicVoteTx` (secp256k1-bound, TLT-UTXO quadratic weight, journaled civic root).
+> TextSignal has no execute side effect. Not Audited production / not Mainnet ready.
+> See [`PATH_TO_COMPLETE_CHAIN.md`](../governance/PATH_TO_COMPLETE_CHAIN.md).
 
 Agora’s civic model — **Constitution**, **elected ranks**, **voting chambers**,
 and **proposal lifecycle** — plus launch-security vote math (quadratic + whale
@@ -98,9 +95,12 @@ effective = isqrt(capped)
 | Canonical authorization policy commitment | yes — genesis/state-root scaffold |
 | TLT/OVL/DRC protocol treasury identities + balances | yes — genesis balances plus signed `TreasuryDisbursement` spend |
 | Hub/Passport/Grant/Mission schemas + bounded root | yes — canonical read-only scaffold |
-| JSON-RPC civic methods | yes — **trusted caller** prototype |
-| Explorer ballot panel + desktop vote UI | yes (drives local RPC) |
-| Signed votes / locked deposits / block replication | **must stay local-admin** until new envelopes exist |
+| JSON-RPC civic methods (`meta/governance`) | yes — **trusted caller** prototype (local-admin) |
+| Explorer ballot panel + desktop vote UI | yes (drives local-admin RPC) |
+| Signed on-chain civic proposal + Ecclesia ballot | yes — protocol **v33** (`CivicProposalTx` / `CivicVoteTx`) |
+| TLT-UTXO-derived quadratic weight | yes — apply-time UTXO sum; not caller-supplied |
+| Canonical civic root in Trident state root | yes — `agora-trident-state-root-v17` |
+| Locked deposits / chamber execute side effects | **not** in v1 TextSignal lane |
 | L2/L3 operator sets as Ecclesia ranks | out of scope |
 
 ## Canonical Phase 5a scaffold
@@ -128,33 +128,28 @@ timelocks, and mandatory emergency expiry/post-action ratification.
 
 No unsigned civic RPC can mutate these records. Existing `meta/governance`
 proposal/forum endpoints remain `administrative_local` and excluded from the
-canonical governance root.
+canonical governance root **and** from the new civic consensus root.
 
-### Why civic votes cannot be a v32+ consensus lane yet
+### Honest on-chain civic lane (protocol v33)
 
-The live civic types (`CivicSnapshot`, `Ballot`, `Proposal`, forum topics)
-cannot be honestly promoted to BlockDAG gossip:
+New envelopes — **not** a wrap of `CivicSnapshot`:
 
-1. **No secp256k1 envelope.** There is no `chain_id` + genesis-bound signing
-   domain, public key, signature, or nonce. Wrapping the JSON blob would
-   still leave vote weight as a trusted RPC argument.
-2. **Vote weight is caller-supplied.** `agora_castGovVote` takes
-   `raw_balance` and `total_supply` from the HTTP caller. Consensus would
-   need a TLT-UTXO-derived weight proof at a committed blue-score, not an
-   operator-chosen integer.
-3. **Not journaled or rooted.** Persistence is pretty-printed JSON at
-   `meta/governance`. Apply/revert, compact lanes, and
-   `governance_treasury_root` do not see it. A reorg cannot undo a civic
-   vote because the vote never entered the state machine.
-4. **Lifecycle is an in-process engine.** Deposit, open, tally, timelock,
-   and execute are node-local method calls. A honest consensus civic
-   protocol would need new signed types for each of those acts, plus
-   chamber quorums that match the constitution catalog already committed
-   at genesis.
+| Envelope | Role |
+| --- | --- |
+| `CivicProposalTx` | Author-signed TextSignal proposal; opens voting on apply |
+| `CivicVoteTx` | Voter-signed Ecclesia ballot; weight from live TLT UTXOs |
 
-Hub/Grant/Mission/Passport/Treasury/Vesting succeeded because those
-envelopes already had (or could be given) a single signer and a
-deterministic state write. Civic voting does not. Promoting it now would
-be a new protocol, not a completion of existing types. Signed treasury
-*spend* exists; signed treasury *funding* and signed Ecclesia ballots do
-not.
+Apply path (`agora-state-machine::civic_state`):
+
+1. Verify secp256k1 signature bound to `chain_id` + genesis.
+2. Snapshot total TLT UTXO supply at proposal open (whale-cap / eligible basis).
+3. On vote, sum the voter's TLT UTXOs; apply 5% whale cap + `⌊√⌋` quadratic.
+4. Persist proposal + ballot under `civic/v1/…`; fold into
+   `canonical_civic_root` (rolling), committed by
+   `compose_trident_state_root` (`agora-trident-state-root-v17`).
+5. Gossip: `NetworkMessage::CivicProposal` / `CivicVote` (protocol **v33**),
+   compact lanes 36/37, block body wrap v24.
+
+Local-admin `agora_castGovVote` / `CivicSnapshot` remain for forum UX only.
+Maturity: **Public testnet** experimental civic lane — not Audited production,
+not Mainnet ready. TextSignal has no protocol execute side effect.

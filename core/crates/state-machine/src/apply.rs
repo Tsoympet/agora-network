@@ -18,7 +18,9 @@ use crate::{
         apply_account_transfer_checked, load_account, put_account_into, AccountJournal,
         AccountState,
     },
-    apply_treasury_disbursement_into, apply_vesting_unlock_into,
+    apply_civic_proposal_into, apply_civic_vote_into, apply_treasury_disbursement_into,
+    apply_vesting_unlock_into, civic_author_nonce_key, civic_ballot_record_key,
+    civic_proposal_record_key, civic_summary_key, civic_voter_nonce_key,
     columns::ColumnFamily,
     data_availability::{apply_data_commitment, revert_data_commitment_meta_into},
     drc_check::{
@@ -1603,6 +1605,8 @@ fn apply_trident_lanes(
         && block.mission_registrations.is_empty()
         && block.treasury_disbursements.is_empty()
         && block.vesting_unlocks.is_empty()
+        && block.civic_proposals.is_empty()
+        && block.civic_votes.is_empty()
     {
         return Ok((
             Vec::new(),
@@ -1693,6 +1697,11 @@ fn apply_trident_lanes(
     if !block.vesting_unlocks.is_empty() && auth.is_none() {
         return Err(StateError::InvalidTx(
             "vesting unlocks require network-bound auth".into(),
+        ));
+    }
+    if (!block.civic_proposals.is_empty() || !block.civic_votes.is_empty()) && auth.is_none() {
+        return Err(StateError::InvalidTx(
+            "civic proposals/votes require network-bound auth".into(),
         ));
     }
     if block.data_commitments.len() > agora_consensus::MAX_DATA_COMMITMENTS_PER_BLOCK {
@@ -3336,6 +3345,57 @@ fn apply_trident_lanes(
         }
     }
 
+    if !block.civic_proposals.is_empty() {
+        let ctx = auth.expect("civic proposal auth checked above");
+        let now_ms = block.header.timestamp_ms;
+        let mut seen_ids = std::collections::HashSet::new();
+        for tx in &block.civic_proposals {
+            let id = tx.proposal_id();
+            if !seen_ids.insert(id) {
+                return Err(StateError::InvalidTx(
+                    "duplicate civic proposal in block".into(),
+                ));
+            }
+            let keys = vec![
+                civic_proposal_record_key(&id),
+                civic_author_nonce_key(&tx.author),
+                civic_summary_key().to_vec(),
+            ];
+            let meta_before = snapshot_meta_keys(&lane, &keys)?;
+            let mut op_batch = WriteBatch::new();
+            apply_civic_proposal_into(&mut op_batch, &lane, tx, ctx, now_ms)?;
+            lane.write_batch(op_batch.clone())?;
+            batch.append(op_batch);
+            journal.passport_meta_before.extend(meta_before);
+        }
+    }
+
+    if !block.civic_votes.is_empty() {
+        let ctx = auth.expect("civic vote auth checked above");
+        let now_ms = block.header.timestamp_ms;
+        let mut seen_ids = std::collections::HashSet::new();
+        for tx in &block.civic_votes {
+            let id = tx.vote_id();
+            if !seen_ids.insert(id) {
+                return Err(StateError::InvalidTx(
+                    "duplicate civic vote in block".into(),
+                ));
+            }
+            let keys = vec![
+                civic_proposal_record_key(&tx.proposal_id),
+                civic_ballot_record_key(&tx.proposal_id, &tx.voter),
+                civic_voter_nonce_key(&tx.voter),
+                civic_summary_key().to_vec(),
+            ];
+            let meta_before = snapshot_meta_keys(&lane, &keys)?;
+            let mut op_batch = WriteBatch::new();
+            apply_civic_vote_into(&mut op_batch, &lane, tx, ctx, now_ms)?;
+            lane.write_batch(op_batch.clone())?;
+            batch.append(op_batch);
+            journal.passport_meta_before.extend(meta_before);
+        }
+    }
+
     Ok((
         drc_ticket_create_statuses,
         drc_escrow_create_statuses,
@@ -4173,6 +4233,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
 
         let journal = apply_block(&store, &block, 0).unwrap();
@@ -4393,6 +4455,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
         apply_block(&store, &block, emission).unwrap();
         assert_eq!(
@@ -4522,6 +4586,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
         apply_block(&store, &block, 0).unwrap();
         assert_eq!(
@@ -4618,6 +4684,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
         assert!(matches!(
             apply_block(&store, &block, 50),
@@ -4723,6 +4791,8 @@ mod tests {
                 mission_registrations: Vec::new(),
                 treasury_disbursements: Vec::new(),
                 vesting_unlocks: Vec::new(),
+                civic_proposals: Vec::new(),
+                civic_votes: Vec::new(),
             },
             1,
             None,
@@ -4827,6 +4897,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
         let result = apply_block_batched_virtual(&store, &block, 1, None).unwrap();
         store.write_batch(result.batch).unwrap();
@@ -4949,6 +5021,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
         assert!(matches!(
             apply_block_batched_virtual(&store, &block, 1, None),
@@ -5055,6 +5129,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
         let mut block = block;
         block.header.tx_root = block.compute_body_root();
@@ -5175,6 +5251,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
         block.header.tx_root = block.compute_body_root();
 
@@ -5324,6 +5402,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
         block.header.tx_root = block.compute_body_root();
 
@@ -5998,6 +6078,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
         block.header.tx_root = block.compute_body_root();
 

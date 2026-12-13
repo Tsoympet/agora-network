@@ -12,15 +12,15 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use agora_types::{
-    AccountTransfer, DataCommitmentAuthorization, DrcAccountPolicyTx, DrcCheckCancelTx,
-    DrcCheckCashTx, DrcCheckCreateTx, DrcDepositPreauthTx, DrcEscrowCancelTx, DrcEscrowCreateTx,
-    DrcEscrowFinishTx, DrcIssuedAssetPolicySetTx, DrcIssuedClawbackTx, DrcIssuedTransferTx,
-    DrcMultisignBlockAttachment, DrcOfferCancelTx, DrcOfferCreateTx, DrcPaymentChannelClaimTx,
-    DrcPaymentChannelCloseTx, DrcPaymentChannelCreateTx, DrcPaymentChannelFundTx, DrcPaymentTx,
-    DrcRegularKeyTx, DrcSignerListTx, DrcTicketCreateTx, DrcTrustLineIssuerControlTx,
-    DrcTrustLineSetTx, GrantRegistration, HubRegistration, MissionRegistration, OvlExecutionTx,
-    PassportAttestation, SignedStakeTx, TltCovenantTx, Transaction, TreasuryDisbursement,
-    VestingUnlock,
+    AccountTransfer, CivicProposalTx, CivicVoteTx, DataCommitmentAuthorization, DrcAccountPolicyTx,
+    DrcCheckCancelTx, DrcCheckCashTx, DrcCheckCreateTx, DrcDepositPreauthTx, DrcEscrowCancelTx,
+    DrcEscrowCreateTx, DrcEscrowFinishTx, DrcIssuedAssetPolicySetTx, DrcIssuedClawbackTx,
+    DrcIssuedTransferTx, DrcMultisignBlockAttachment, DrcOfferCancelTx, DrcOfferCreateTx,
+    DrcPaymentChannelClaimTx, DrcPaymentChannelCloseTx, DrcPaymentChannelCreateTx,
+    DrcPaymentChannelFundTx, DrcPaymentTx, DrcRegularKeyTx, DrcSignerListTx, DrcTicketCreateTx,
+    DrcTrustLineIssuerControlTx, DrcTrustLineSetTx, GrantRegistration, HubRegistration,
+    MissionRegistration, OvlExecutionTx, PassportAttestation, SignedStakeTx, TltCovenantTx,
+    Transaction, TreasuryDisbursement, VestingUnlock,
 };
 use borsh::{BorshDeserialize, BorshSerialize};
 use tracing::warn;
@@ -107,6 +107,8 @@ enum DurableEnvelope {
     Mission(MissionRegistration),
     Treasury(TreasuryDisbursement),
     Vesting(VestingUnlock),
+    CivicProposal(CivicProposalTx),
+    CivicVote(CivicVoteTx),
 }
 
 #[derive(BorshSerialize, BorshDeserialize)]
@@ -181,6 +183,8 @@ struct DurableMempoolV1 {
     missions: Vec<MissionRegistration>,
     treasuries: Vec<TreasuryDisbursement>,
     vestings: Vec<VestingUnlock>,
+    civic_proposals: Vec<CivicProposalTx>,
+    civic_votes: Vec<CivicVoteTx>,
 }
 
 impl Mempool {
@@ -408,6 +412,8 @@ impl Mempool {
             missions: self.mission_registrations.values().cloned().collect(),
             treasuries: self.treasury_disbursements.values().cloned().collect(),
             vestings: self.vesting_unlocks.values().cloned().collect(),
+            civic_proposals: self.civic_proposals.values().cloned().collect(),
+            civic_votes: self.civic_votes.values().cloned().collect(),
         }
     }
 
@@ -588,6 +594,12 @@ fn restore_snapshot(snap: DurableMempoolV1, fallback_max: usize) -> Mempool {
     for tx in snap.vestings {
         let _ = pool.admit_vesting_unlock(tx);
     }
+    for tx in snap.civic_proposals {
+        let _ = pool.admit_civic_proposal(tx);
+    }
+    for tx in snap.civic_votes {
+        let _ = pool.admit_civic_vote(tx);
+    }
     pool
 }
 
@@ -707,6 +719,12 @@ fn indexed_envelopes(snap: &DurableMempoolV1) -> HashMap<Hash, DurableEnvelope> 
     for tx in &snap.vestings {
         push(DurableEnvelope::Vesting(tx.clone()));
     }
+    for tx in &snap.civic_proposals {
+        push(DurableEnvelope::CivicProposal(tx.clone()));
+    }
+    for tx in &snap.civic_votes {
+        push(DurableEnvelope::CivicVote(tx.clone()));
+    }
     out
 }
 
@@ -755,6 +773,8 @@ fn envelope_id(env: &DurableEnvelope) -> Hash {
         DurableEnvelope::Mission(tx) => tx.registration_id(),
         DurableEnvelope::Treasury(tx) => tx.disbursement_id(),
         DurableEnvelope::Vesting(tx) => tx.unlock_id(),
+        DurableEnvelope::CivicProposal(tx) => tx.proposal_id(),
+        DurableEnvelope::CivicVote(tx) => tx.vote_id(),
     }
 }
 
@@ -891,6 +911,12 @@ fn apply_mempool_wal_op(pool: &mut Mempool, op: MempoolWalOp) {
         }
         DurableEnvelope::Vesting(tx) => {
             let _ = pool.admit_vesting_unlock(tx);
+        }
+        DurableEnvelope::CivicProposal(tx) => {
+            let _ = pool.admit_civic_proposal(tx);
+        }
+        DurableEnvelope::CivicVote(tx) => {
+            let _ = pool.admit_civic_vote(tx);
         }
     }
 }

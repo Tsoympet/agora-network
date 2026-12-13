@@ -20,17 +20,17 @@ use crate::{
 
 pub const TRIDENT_GENESIS_SCHEMA: &str = "agora-trident-genesis-v3";
 /// State-transition version committed into the Trident network fingerprint.
-pub const TRIDENT_STATE_TRANSITION_VERSION: &str = "agora-trident-state-v24";
+pub const TRIDENT_STATE_TRANSITION_VERSION: &str = "agora-trident-state-v25";
 /// Consensus-policy version string for Trident.
 pub const TRIDENT_CONSENSUS_POLICY_VERSION: &str = "agora-trident-consensus-v2";
 pub const TRIDENT_NET_FP_DOMAIN: &[u8] = b"agora-trident-net-fp-v1";
 pub const TRIDENT_GENESIS_ID_DOMAIN: &[u8] = b"agora-trident-genesis-identity-v2";
 pub const TRIDENT_CONSENSUS_POLICY_DOMAIN: &[u8] = b"agora-trident-consensus-policy-v2";
-/// v32 appends vesting-unlock gossip. v31 appends treasury disbursement
-/// gossip. Prior compact / DA / raw-EVM / passport / community versions
-/// stay in force.
-pub const TRIDENT_PROTOCOL_VERSION: u32 = 32;
-pub const TRIDENT_TX_SIGNING_VERSION: &str = "agora-trident-tx-v9";
+/// v33 appends civic proposal/vote gossip. v32 appends vesting-unlock
+/// gossip. v31 appends treasury disbursement gossip. Prior compact / DA /
+/// raw-EVM / passport / community versions stay in force.
+pub const TRIDENT_PROTOCOL_VERSION: u32 = 33;
+pub const TRIDENT_TX_SIGNING_VERSION: &str = "agora-trident-tx-v10";
 const UNFROZEN: &str = "UNFROZEN";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, BorshSerialize, BorshDeserialize)]

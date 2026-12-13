@@ -103,6 +103,10 @@ pub enum NetworkMessage {
     TreasuryDisbursement(agora_types::TreasuryDisbursement),
     /// Appended in Trident protocol v32; beneficiary-signed vesting unlock.
     VestingUnlock(agora_types::VestingUnlock),
+    /// Appended in Trident protocol v33; author-signed civic proposal.
+    CivicProposal(agora_types::CivicProposalTx),
+    /// Appended in Trident protocol v33; voter-signed civic ballot.
+    CivicVote(agora_types::CivicVoteTx),
 }
 
 impl NetworkMessage {
@@ -542,6 +546,32 @@ mod tests {
         ));
         assert_eq!(vesting.encode()[0], 42);
         assert_eq!(NetworkMessage::decode(&vesting.encode()).unwrap(), vesting);
+
+        let civic_proposal = NetworkMessage::CivicProposal(agora_types::CivicProposalTx::unsigned(
+            Address([1; 20]),
+            "signal".into(),
+            Hash([2; 32]),
+            agora_types::CivicProposalKind::TextSignal,
+            agora_types::CIVIC_MIN_VOTING_PERIOD_MS,
+            0,
+        ));
+        assert_eq!(civic_proposal.encode()[0], 43);
+        assert_eq!(
+            NetworkMessage::decode(&civic_proposal.encode()).unwrap(),
+            civic_proposal
+        );
+
+        let civic_vote = NetworkMessage::CivicVote(agora_types::CivicVoteTx::unsigned(
+            Address([3; 20]),
+            Hash([4; 32]),
+            agora_types::CivicVoteChoice::Yes,
+            0,
+        ));
+        assert_eq!(civic_vote.encode()[0], 44);
+        assert_eq!(
+            NetworkMessage::decode(&civic_vote.encode()).unwrap(),
+            civic_vote
+        );
 
         let mut block = Block::utxo(
             BlockHeader {

@@ -173,8 +173,9 @@ Recorded ceremony identities (regenerate only via
 
 ```text
 chain_id: agora-trident-testnet-1
-genesis_hash (artifact identity): cf78ec685f214a954b6183b219f7bf8f0e88671f8523d9e027059b87b2f92342
-network_fingerprint: ead494678df9e049eac7ed922dd67d2d8f8e3a01639b075718930671bfedad1d
+genesis_hash (artifact identity): c2cab39d20f5b6aaee0741a1b07a91ec96a937348938508fdd6c705325ade842
+network_fingerprint: d1770d48a3931550f4bfeec730744f2ef0e572f0fa0e64f5dedfe8d09b685a65
+(protocol v33 / agora-trident-state-v25 / agora-trident-tx-v10; ceremony-owned validator keys unchanged)
 ```
 
 Retired M2 lab fill secrets `0xb1/0xb2/0xb3` must not be used on the Public

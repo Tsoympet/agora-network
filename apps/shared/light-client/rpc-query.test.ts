@@ -66,6 +66,14 @@ try {
   await client.submitVestingUnlock({ version: 1 });
   await client.getVestingUnlock("aa".repeat(32));
   await client.getVestingNonce("agoradev1qqqq");
+  await client.submitCivicProposal({ version: 1 });
+  await client.getCivicProposal("aa".repeat(32));
+  await client.getCivicAuthorNonce("agoradev1qqqq");
+  await client.listCivicProposals(8);
+  await client.submitCivicVote({ version: 1 });
+  await client.getCivicBallot("aa".repeat(32), "agoradev1qqqq");
+  await client.getCivicVoterNonce("agoradev1qqqq");
+  await client.getCivicSummary();
   await client.getDrcPayment("11".repeat(32));
   await client.getDrcPaymentByInvoice({
     recipient: "agoradev1qqqq",
@@ -145,6 +153,14 @@ try {
       "agora_submitVestingUnlock",
       "agora_getVestingUnlock",
       "agora_getVestingNonce",
+      "agora_submitCivicProposal",
+      "agora_getCivicProposal",
+      "agora_getCivicAuthorNonce",
+      "agora_listCivicProposals",
+      "agora_submitCivicVote",
+      "agora_getCivicBallot",
+      "agora_getCivicVoterNonce",
+      "agora_getCivicSummary",
       "agora_getDrcPayment",
       "agora_getDrcPaymentByInvoice",
       "agora_getDrcPaymentChannel",

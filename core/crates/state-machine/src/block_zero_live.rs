@@ -18,6 +18,7 @@ use crate::accounts::put_account_into;
 use crate::block_zero::{
     BlockZeroAllocation, TridentBlockZeroState, TridentBlockZeroStorageRecord,
 };
+use crate::civic_state::init_canonical_civic_into;
 use crate::columns::{meta_keys, ColumnFamily};
 use crate::community_state::init_canonical_community_into;
 use crate::error::StateError;
@@ -278,6 +279,7 @@ fn live_writes(
         &state.vesting,
     )?;
     init_canonical_community_into(&mut batch)?;
+    init_canonical_civic_into(&mut batch)?;
     write_accounts(&mut batch, state)?;
     write_validators(&mut batch, state, runtime)?;
     write_utxos(&mut batch, block)?;

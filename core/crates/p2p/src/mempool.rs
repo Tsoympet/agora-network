@@ -4,25 +4,28 @@ use std::sync::Mutex;
 
 use agora_types::{
     resolve_drc_account_sequence, sequence_signals_rbf, AccountTransfer, Address, Block,
-    DataCommitmentAuthorization, DrcAccountPolicyTx, DrcAccountSequence, DrcCheckCancelTx,
-    DrcCheckCashTx, DrcCheckCreateTx, DrcDepositPreauthAction, DrcDepositPreauthTx,
-    DrcEscrowCancelTx, DrcEscrowCreateTx, DrcEscrowFinishTx, DrcIssuedAssetPolicySetTx,
-    DrcIssuedClawbackTx, DrcIssuedTransferTx, DrcMultisignBlockAttachment, DrcOfferCancelTx,
-    DrcOfferCreateTx, DrcPaymentChannelClaimTx, DrcPaymentChannelCloseTx,
-    DrcPaymentChannelCreateTx, DrcPaymentChannelFundTx, DrcPaymentTx, DrcRegularKeyTx,
-    DrcSignerListTx, DrcTicketCreateTx, DrcTrustLineIssuerControlTx, DrcTrustLineSetTx,
-    GrantRegistration, Hash, HubRegistration, MissionRegistration, NativeAssetId, OutPoint,
-    OvlExecutionTx, PassportAttestation, SignedStakeTx, TltCovenantTx, Transaction,
-    TreasuryDisbursement, TreasuryId, VestingUnlock, ACCOUNT_TRANSFER_DRC_TICKET_VERSION,
-    DRC_ACCOUNT_POLICY_TICKET_TX_VERSION, DRC_CHECK_CANCEL_TICKET_VERSION,
-    DRC_CHECK_CASH_TICKET_VERSION, DRC_CHECK_CREATE_TICKET_VERSION,
-    DRC_DEPOSIT_PREAUTH_TICKET_TX_VERSION, DRC_ESCROW_CANCEL_TICKET_VERSION,
-    DRC_ESCROW_CREATE_TICKET_VERSION, DRC_ESCROW_FINISH_TICKET_VERSION, DRC_PAYMENT_TICKET_VERSION,
+    CivicProposalTx, CivicVoteTx, DataCommitmentAuthorization, DrcAccountPolicyTx,
+    DrcAccountSequence, DrcCheckCancelTx, DrcCheckCashTx, DrcCheckCreateTx,
+    DrcDepositPreauthAction, DrcDepositPreauthTx, DrcEscrowCancelTx, DrcEscrowCreateTx,
+    DrcEscrowFinishTx, DrcIssuedAssetPolicySetTx, DrcIssuedClawbackTx, DrcIssuedTransferTx,
+    DrcMultisignBlockAttachment, DrcOfferCancelTx, DrcOfferCreateTx, DrcPaymentChannelClaimTx,
+    DrcPaymentChannelCloseTx, DrcPaymentChannelCreateTx, DrcPaymentChannelFundTx, DrcPaymentTx,
+    DrcRegularKeyTx, DrcSignerListTx, DrcTicketCreateTx, DrcTrustLineIssuerControlTx,
+    DrcTrustLineSetTx, GrantRegistration, Hash, HubRegistration, MissionRegistration,
+    NativeAssetId, OutPoint, OvlExecutionTx, PassportAttestation, SignedStakeTx, TltCovenantTx,
+    Transaction, TreasuryDisbursement, TreasuryId, VestingUnlock,
+    ACCOUNT_TRANSFER_DRC_TICKET_VERSION, DRC_ACCOUNT_POLICY_TICKET_TX_VERSION,
+    DRC_CHECK_CANCEL_TICKET_VERSION, DRC_CHECK_CASH_TICKET_VERSION,
+    DRC_CHECK_CREATE_TICKET_VERSION, DRC_DEPOSIT_PREAUTH_TICKET_TX_VERSION,
+    DRC_ESCROW_CANCEL_TICKET_VERSION, DRC_ESCROW_CREATE_TICKET_VERSION,
+    DRC_ESCROW_FINISH_TICKET_VERSION, DRC_PAYMENT_TICKET_VERSION,
     DRC_REGULAR_KEY_TICKET_TX_VERSION, DRC_SIGNER_LIST_TICKET_TX_VERSION, STAKE_TX_TICKET_VERSION,
 };
 
 use crate::P2pError;
 
+#[path = "civic_lane.rs"]
+mod civic_lane;
 #[path = "community_lane.rs"]
 mod community_lane;
 #[path = "da_lane.rs"]
@@ -133,6 +136,10 @@ pub struct Mempool {
     reserved_treasury_ids: HashMap<TreasuryId, Hash>,
     vesting_unlocks: HashMap<Hash, VestingUnlock>,
     reserved_vesting_beneficiaries: HashMap<Address, Hash>,
+    civic_proposals: HashMap<Hash, CivicProposalTx>,
+    reserved_civic_authors: HashMap<Address, Hash>,
+    civic_votes: HashMap<Hash, CivicVoteTx>,
+    reserved_civic_voters: HashMap<Address, Hash>,
     pending_native_offer_lock: HashMap<Address, u64>,
     pending_issued_offer_reserve: HashMap<(Address, Hash), u64>,
     reserved_asset_policy_assets: HashMap<Hash, Hash>,
@@ -235,6 +242,10 @@ impl Mempool {
             reserved_treasury_ids: HashMap::new(),
             vesting_unlocks: HashMap::new(),
             reserved_vesting_beneficiaries: HashMap::new(),
+            civic_proposals: HashMap::new(),
+            reserved_civic_authors: HashMap::new(),
+            civic_votes: HashMap::new(),
+            reserved_civic_voters: HashMap::new(),
             pending_native_offer_lock: HashMap::new(),
             pending_issued_offer_reserve: HashMap::new(),
             reserved_asset_policy_assets: HashMap::new(),
@@ -289,6 +300,8 @@ impl Mempool {
             + self.mission_registrations.len()
             + self.treasury_disbursements.len()
             + self.vesting_unlocks.len()
+            + self.civic_proposals.len()
+            + self.civic_votes.len()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -1564,11 +1577,12 @@ impl Mempool {
         short_id: &[u8; 8],
     ) -> Option<crate::typed_compact::CompactLaneItem> {
         use crate::typed_compact::{
-            CompactLaneItem as Item, COMPACT_LANE_ACCOUNT, COMPACT_LANE_DATA_COMMITMENT,
-            COMPACT_LANE_DRC_ASSET_POLICY, COMPACT_LANE_DRC_CHANNEL_CLAIM,
-            COMPACT_LANE_DRC_CHANNEL_CLOSE, COMPACT_LANE_DRC_CHANNEL_CREATE,
-            COMPACT_LANE_DRC_CHANNEL_FUND, COMPACT_LANE_DRC_CHECK_CANCEL,
-            COMPACT_LANE_DRC_CHECK_CASH, COMPACT_LANE_DRC_CHECK_CREATE, COMPACT_LANE_DRC_CLAWBACK,
+            CompactLaneItem as Item, COMPACT_LANE_ACCOUNT, COMPACT_LANE_CIVIC_PROPOSAL,
+            COMPACT_LANE_CIVIC_VOTE, COMPACT_LANE_DATA_COMMITMENT, COMPACT_LANE_DRC_ASSET_POLICY,
+            COMPACT_LANE_DRC_CHANNEL_CLAIM, COMPACT_LANE_DRC_CHANNEL_CLOSE,
+            COMPACT_LANE_DRC_CHANNEL_CREATE, COMPACT_LANE_DRC_CHANNEL_FUND,
+            COMPACT_LANE_DRC_CHECK_CANCEL, COMPACT_LANE_DRC_CHECK_CASH,
+            COMPACT_LANE_DRC_CHECK_CREATE, COMPACT_LANE_DRC_CLAWBACK,
             COMPACT_LANE_DRC_ESCROW_CANCEL, COMPACT_LANE_DRC_ESCROW_CREATE,
             COMPACT_LANE_DRC_ESCROW_FINISH, COMPACT_LANE_DRC_ISSUED_TRANSFER,
             COMPACT_LANE_DRC_ISSUER_CONTROL, COMPACT_LANE_DRC_MULTISIGN,
@@ -1711,6 +1725,12 @@ impl Mempool {
             COMPACT_LANE_VESTING => map_by_short_id(&self.vesting_unlocks, short_id)
                 .cloned()
                 .map(Item::Vesting),
+            COMPACT_LANE_CIVIC_PROPOSAL => map_by_short_id(&self.civic_proposals, short_id)
+                .cloned()
+                .map(Item::CivicProposal),
+            COMPACT_LANE_CIVIC_VOTE => map_by_short_id(&self.civic_votes, short_id)
+                .cloned()
+                .map(Item::CivicVote),
             _ => None,
         }
     }
@@ -2070,6 +2090,7 @@ impl Mempool {
         self.evict_community_registrations_from_block(block);
         self.evict_treasury_disbursements_from_block(block);
         self.evict_vesting_unlocks_from_block(block);
+        self.evict_civic_from_block(block);
         for tx in &block.drc_account_policies {
             consumed_account_nonces.insert((NativeAssetId::DRC, tx.account));
             let id = tx.policy_tx_id();
@@ -2560,6 +2581,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
         pool.evict_for_block(&block);
         assert!(!pool.contains(&included.tx_id()));
@@ -2650,6 +2673,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
         pool.evict_for_block(&block);
         assert!(!pool.contains(&account_id));
@@ -3480,6 +3505,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         };
         pool.evict_for_block(&block);
         assert!(!pool.pending_check_create(&id));

@@ -25,7 +25,7 @@ Mainnet ready. Do not use “role-complete.”
 | OVL accounts / staking / execution | Experimental | Genesis-gated OVL-EVM-v1; not Ethereum-equivalent |
 | DRC payments / DEX / typed objects | Experimental | Contract-free only; not XRPL-equivalent |
 | Dual-PoS finality gadget | Public testnet (local/shared mesh) | PoW ∧ ≥⅔ OVL ∧ ≥⅔ DRC; independent quorums |
-| Community / treasuries / passport / hubs | Experimental | Signed lanes; civic votes stay local-admin |
+| Community / treasuries / passport / hubs / civic votes | Experimental · Public testnet lane | Signed Hub/Passport/Grant/Mission/Treasury/Vesting + **v33 civic proposal/vote**; local-admin `CivicSnapshot` remains non-consensus |
 | Ceremony freeze (`agora-trident-testnet-1`) | **Public testnet** | Freeze-ready + live root match (**M2**); ops declaration (**M3**) |
 | Public Trident testnet (`agora-trident-testnet-1`) | **Declared** | Default compose + seeder/faucet/runbook + `public_trident_mesh.sh prove` |
 | Mainnet | **Not bootable** | Freeze checklist incomplete |
@@ -45,8 +45,8 @@ Work top-down. Do not skip to mainnet freeze or Public testnet declaration
 while earlier gates are open.
 
 1. **Keep TLT / GHOSTDAG / #76–#81 invariants green** on every PR (already done; never regress).
-2. **Close Trident hardening gaps** (acceptance-aware UX, civic honesty, CI depth) — *M1 mesh proof done; other gaps remain*.
-3. **Ceremony-freeze Trident testnet genesis v3** (`agora-trident-testnet-1`) — ***M2 done***.
+2. **Close Trident hardening gaps** (acceptance-aware UX, civic honesty, CI depth) — *M1 mesh proof done; honest civic votes (v33) done; CI depth remains*.
+3. **Ceremony-freeze Trident testnet genesis v3** (`agora-trident-testnet-1`) — ***M2 done*** (v33 bumps fingerprint / state-transition identity; re-prove freeze).
 4. **Declare Public testnet** after frozen genesis + ops + RandomX multi-node convergence — ***M3 done***.
 5. **External audit + soak** → Audited production — *not done*.
 6. **Mainnet genesis freeze** → Mainnet ready — *not done*.
@@ -151,7 +151,7 @@ schema 22). Checkboxes: **done** = in-tree and wired enough to exercise;
 - [x] Hub / Grant / Mission registration lanes
 - [x] Passport attestation lane
 - [x] Admin civic constitution / forum / Ecclesia RPC prototype (local-admin only)
-- [ ] Honest on-chain civic voting lane (signed types + TLT weight proofs) — **not** wrapping unsigned `CivicSnapshot`
+- [x] Honest on-chain civic voting lane (signed `CivicProposalTx` / `CivicVoteTx` + TLT-UTXO weight; protocol v33) — **not** wrapping unsigned `CivicSnapshot`
 - [ ] Merchant Network UX beyond wallet builders (docs still Scaffold)
 
 ### Phase 6 — Migration + layer retirement — partial

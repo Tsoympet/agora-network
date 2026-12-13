@@ -111,7 +111,7 @@ See [`../core/drc-fee-burning.md`](../core/drc-fee-burning.md).
 | --- | --- | --- |
 | Agora Hubs | Geographic/specialist communities + treasuries | Experimental (signed registration lane) |
 | Agora Passport | Non-transferable contribution attestations | Experimental (signed attestation lane) |
-| Agora Assembly | OVL Technical / DRC Community / Ecclesia / miner signaling | Experimental admin civic RPC; on-chain civic votes not done |
+| Agora Assembly | OVL Technical / DRC Community / Ecclesia / miner signaling | Public testnet — signed civic proposal/vote lane (v33); local-admin forum RPC remains |
 | Treasuries | TLT Security / OVL Builder / DRC Community | Experimental (debit-only disbursement lane) |
 | Grants & Missions | Micro, milestone, bounty, retro | Experimental (signed registration lanes) |
 | Merchant Network | Payments UX over native DRC | Scaffold (wallet builders exist; merchant product UX not) |

@@ -230,6 +230,23 @@ export {
   sendVestingUnlock,
 } from "./typed-lanes-vesting";
 export {
+  CIVIC_PROPOSAL_DOMAIN,
+  CIVIC_VOTE_DOMAIN,
+  CIVIC_MIN_VOTING_PERIOD_MS,
+  CIVIC_PROPOSAL_KINDS,
+  CIVIC_VOTE_CHOICES,
+  buildSignedCivicProposal,
+  buildSignedCivicVote,
+  civicProposalKindDiscriminant,
+  civicVoteChoiceDiscriminant,
+  encodeCivicProposalBody,
+  encodeCivicVoteBody,
+  sendCivicProposal,
+  sendCivicVote,
+  type CivicProposalKindName,
+  type CivicVoteChoiceName,
+} from "./typed-lanes-civic";
+export {
   STAKE_OP_KINDS,
   STAKE_TX_DOMAIN,
   STAKE_TX_VERSION,

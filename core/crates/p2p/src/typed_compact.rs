@@ -6,15 +6,16 @@
 //! or unknown kind falls back to GetBlock.
 
 use agora_types::{
-    AccountTransfer, Block, BlockHeader, DataCommitmentAuthorization, DrcAccountPolicyTx,
-    DrcCheckCancelTx, DrcCheckCashTx, DrcCheckCreateTx, DrcDepositPreauthTx, DrcEscrowCancelTx,
-    DrcEscrowCreateTx, DrcEscrowFinishTx, DrcIssuedAssetPolicySetTx, DrcIssuedClawbackTx,
-    DrcIssuedTransferTx, DrcMultisignBlockAttachment, DrcOfferCancelTx, DrcOfferCreateTx,
-    DrcPaymentChannelClaimTx, DrcPaymentChannelCloseTx, DrcPaymentChannelCreateTx,
-    DrcPaymentChannelFundTx, DrcPaymentTx, DrcRegularKeyTx, DrcSignerListTx, DrcTicketCreateTx,
-    DrcTrustLineIssuerControlTx, DrcTrustLineSetTx, GrantRegistration, Hash, HubRegistration,
-    MissionRegistration, OvlExecutionTx, PassportAttestation, SignedStakeTx, TltCovenantTx,
-    Transaction, TreasuryDisbursement, VestingUnlock,
+    AccountTransfer, Block, BlockHeader, CivicProposalTx, CivicVoteTx, DataCommitmentAuthorization,
+    DrcAccountPolicyTx, DrcCheckCancelTx, DrcCheckCashTx, DrcCheckCreateTx, DrcDepositPreauthTx,
+    DrcEscrowCancelTx, DrcEscrowCreateTx, DrcEscrowFinishTx, DrcIssuedAssetPolicySetTx,
+    DrcIssuedClawbackTx, DrcIssuedTransferTx, DrcMultisignBlockAttachment, DrcOfferCancelTx,
+    DrcOfferCreateTx, DrcPaymentChannelClaimTx, DrcPaymentChannelCloseTx,
+    DrcPaymentChannelCreateTx, DrcPaymentChannelFundTx, DrcPaymentTx, DrcRegularKeyTx,
+    DrcSignerListTx, DrcTicketCreateTx, DrcTrustLineIssuerControlTx, DrcTrustLineSetTx,
+    GrantRegistration, Hash, HubRegistration, MissionRegistration, OvlExecutionTx,
+    PassportAttestation, SignedStakeTx, TltCovenantTx, Transaction, TreasuryDisbursement,
+    VestingUnlock,
 };
 use borsh::{BorshDeserialize, BorshSerialize};
 
@@ -58,6 +59,8 @@ pub const COMPACT_LANE_GRANT: u8 = 32;
 pub const COMPACT_LANE_MISSION: u8 = 33;
 pub const COMPACT_LANE_TREASURY: u8 = 34;
 pub const COMPACT_LANE_VESTING: u8 = 35;
+pub const COMPACT_LANE_CIVIC_PROPOSAL: u8 = 36;
+pub const COMPACT_LANE_CIVIC_VOTE: u8 = 37;
 
 #[derive(Debug, Clone, PartialEq, Eq, BorshSerialize, BorshDeserialize)]
 pub struct TypedCompactLane {
@@ -110,6 +113,8 @@ pub enum CompactLaneItem {
     Mission(MissionRegistration),
     Treasury(TreasuryDisbursement),
     Vesting(VestingUnlock),
+    CivicProposal(CivicProposalTx),
+    CivicVote(CivicVoteTx),
 }
 
 impl TypedCompactBody {
@@ -333,6 +338,18 @@ impl TypedCompactBody {
             &block.vesting_unlocks,
             VestingUnlock::unlock_id,
         );
+        push_lane(
+            &mut lanes,
+            COMPACT_LANE_CIVIC_PROPOSAL,
+            &block.civic_proposals,
+            CivicProposalTx::proposal_id,
+        );
+        push_lane(
+            &mut lanes,
+            COMPACT_LANE_CIVIC_VOTE,
+            &block.civic_votes,
+            CivicVoteTx::vote_id,
+        );
         Some(Self {
             version: TYPED_COMPACT_VERSION,
             header: block.header.clone(),
@@ -474,6 +491,10 @@ fn apply_item(block: &mut Block, kind: u8, item: CompactLaneItem) -> Result<(), 
             block.treasury_disbursements.push(tx)
         }
         (COMPACT_LANE_VESTING, CompactLaneItem::Vesting(tx)) => block.vesting_unlocks.push(tx),
+        (COMPACT_LANE_CIVIC_PROPOSAL, CompactLaneItem::CivicProposal(tx)) => {
+            block.civic_proposals.push(tx)
+        }
+        (COMPACT_LANE_CIVIC_VOTE, CompactLaneItem::CivicVote(tx)) => block.civic_votes.push(tx),
         _ => return Err(ReconstructError::UnsupportedLane(kind)),
     }
     Ok(())

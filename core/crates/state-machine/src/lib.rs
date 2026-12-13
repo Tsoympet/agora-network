@@ -11,6 +11,7 @@ mod accounts;
 mod apply;
 mod block_zero;
 mod block_zero_live;
+mod civic_state;
 mod columns;
 mod community_state;
 mod data_availability;
@@ -186,6 +187,15 @@ pub use block_zero::{
 pub use block_zero_live::{
     load_or_materialize_trident_block_zero, materialize_trident_block_zero_live,
     TridentBlockZeroLiveMaterialization,
+};
+pub use civic_state::{
+    apply_civic_proposal_into, apply_civic_vote_into, canonical_civic_root, civic_author_nonce_key,
+    civic_ballot_record_key, civic_proposal_record_key, civic_summary_key, civic_voter_nonce_key,
+    init_canonical_civic_into, list_civic_proposals, load_canonical_civic_summary,
+    load_civic_author_nonce, load_civic_ballot, load_civic_proposal, load_civic_voter_nonce,
+    maybe_finalize_civic_proposal, sum_address_tlt_balance, sum_tlt_utxo_supply,
+    CanonicalCivicBallot, CanonicalCivicProposal, CanonicalCivicStatus, CanonicalCivicSummary,
+    CANONICAL_CIVIC_VERSION,
 };
 pub use columns::{meta_keys, ColumnFamily, OVL_EVM_SCHEMA_VERSION, SCHEMA_VERSION};
 pub use community_state::{
