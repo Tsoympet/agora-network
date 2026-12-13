@@ -1,123 +1,134 @@
-# Historical v2 public testnet operations
+# Public Trident testnet operations
 
-These instructions describe the frozen v2 TLT testnet, not the UNFROZEN
-Trident v3 draft. Agora **testnet** is RandomX-only (`ChainParams::testnet`). Genesis Block 0 stays
-easy (`bits: 0`, hash `afe59232…`) so the frozen root is unchanged; **post-genesis**
-templates floor at `daa_min_level = 8` leading-zero bits.
+Agora **Public testnet** boots ceremony-frozen Trident
+(`agora-trident-testnet-1`) from
+[`../genesis/trident.testnet.genesis.json`](../genesis/trident.testnet.genesis.json).
+PoW is RandomX-only (`ChainParams::testnet`). Dual-PoS finality requires the
+artifact `pow_work_threshold` plus ≥⅔ OVL and ≥⅔ DRC checkpoint stake.
 
-Offline v3 draft/freeze-readiness commands are documented in
-[`../genesis/README.md`](../genesis/README.md). They cannot boot Trident, and
-their existence does not make Trident Public testnet ready.
+Maturity: **Public testnet**. Not mainnet. Not Audited production.
 
-Do not point `AGORA_GENESIS_FILE` at the checked-in Trident draft. That file is
-UNFROZEN and fails freeze-ready. Node v2 loading remains `AGORA_GENESIS_FILE`
-plus `prepare_legacy_datadir`. A freeze-ready v3 artifact (not the public
-draft) can be materialized with `AGORA_TRIDENT_GENESIS_FILE` /
-`agora-node genesis trident materialize`; that path writes live balances and
-refuses to load a libp2p key until freeze-ready checks pass. Do not combine the
-two genesis env vars. Do not reuse one datadir for both protocols.
+Do **not** point `AGORA_GENESIS_FILE` (v2) and `AGORA_TRIDENT_GENESIS_FILE`
+at the same process. Do not reuse one datadir for both protocols. The
+UNFROZEN draft
+[`../genesis/trident.testnet.genesis.draft.json`](../genesis/trident.testnet.genesis.draft.json)
+remains fail-closed for freeze-ready checks.
 
-Public Trident testnet is still **not** declared: default docker-compose still
-boots frozen v2, and ops have not switched the shared mesh to the M2 ceremony
-artifact. The UNFROZEN draft remains the fail-closed schema reference.
-[`../genesis/trident.testnet.genesis.json`](../genesis/trident.testnet.genesis.json)
-is **Experimental** freeze-ready for `agora-trident-testnet-1` (generated
-keys; prove with `./scripts/trident_ceremony_freeze.sh prove`). Freeze-ready
-≠ Public testnet. Frozen v2 peers boot, IBD, and send TLT, but they never
-finalize.
+Ceremony identities (unchanged from M2 freeze):
 
-An **Experimental public-testnet** freeze-ready artifact exists at
-[`../genesis/trident.experimental.public-testnet.json`](../genesis/trident.experimental.public-testnet.json).
-It uses generated secp256k1 validators, a distinct
-`chain_id` (`agora-trident-experimental-testnet-1`), RandomX-only PoW, and
-dual-PoS genesis sets so finality can fire after the PoW work threshold. It
-is not ceremony-final and not mainnet. Default compose must stay on frozen
-v2. Opt in explicitly:
+```text
+chain_id: agora-trident-testnet-1
+artifact identity (genesis_hash field): cec9f40bb1fb6ecc3d6094969898f7d185790b099e8aae659d804a028e9c29fa
+network_fingerprint: d712687b82fae308e6a78b9f13d80717b16bc9067f86a73f024d9845533afda6
+```
+
+## Quick start (Docker — default ops)
+
+```bash
+docker compose up --build seeder node-a
+# optional second peer
+docker compose up --build node-b
+# mine a few blocks (RandomX sidecar)
+docker compose run --rm miner
+# faucet (treasury spends from ceremony TLT key; mint RPC off)
+docker compose up faucet
+```
+
+Host RPC: `http://127.0.0.1:8545/rpc`. Seeder: `http://127.0.0.1:18080`.
+Faucet: `http://127.0.0.1:18081`.
+
+Default compose clears `AGORA_GENESIS_FILE` and sets
+`AGORA_TRIDENT_GENESIS_FILE` to the ceremony artifact. Shared nodes leave
+`AGORA_RPC_ALLOW_FUND` unset (no mint RPCs).
+
+### Historical frozen v2 TLT
+
+```bash
+docker compose --profile legacy-v2 up --build seeder legacy-node-a
+```
+
+Host RPC for that profile: `http://127.0.0.1:8645/rpc`. Legacy peers never
+finalize (no OVL/DRC genesis validators).
+
+### Experimental mesh (pre-ceremony lab)
 
 ```bash
 docker compose --profile experimental-trident up --build seeder experimental-trident-a
 ```
 
-Host RPC for that profile: `http://127.0.0.1:8555/rpc`. Clear
-`AGORA_GENESIS_FILE` when setting `AGORA_TRIDENT_GENESIS_FILE`.
+Host RPC: `http://127.0.0.1:8555/rpc`. Distinct
+`chain_id` (`agora-trident-experimental-testnet-1`). Not ceremony-final.
 
-### Local host demonstration (this tree)
+## Local host demonstration (this tree)
 
-`scripts/experimental_trident_mesh.sh` boots a seeder plus two
-`agora-node` processes against the Experimental artifact without Docker.
+### M3 closing path (required): ceremony genesis + RandomX + RocksDB
 
-#### M1 closing path (required): default-features RandomX + RocksDB
-
-Milestone **M1** (Experimental mesh hardening) closes only when this path is
-green. Needs `cmake`, `g++`/`clang`, and `libstdc++` (see `.cargo/config.toml`).
+Milestone **M3** (Public testnet declaration) closes when this path is green.
+Needs `cmake`, `g++`/`clang`, and `libstdc++` (see `.cargo/config.toml`).
 One-shot:
 
 ```bash
-./scripts/experimental_trident_mesh.sh smoke-all
+./scripts/public_trident_mesh.sh prove
 ```
 
-That builds `agora-node` / `agora-miner-sidecar` / `agora-dns-seeder` with
-**default features** (`rocksdb` + `randomx`), boots the mesh, then runs:
+That builds `agora-node` / `agora-miner-sidecar` / `agora-dns-seeder` /
+`agora-testnet-faucet` with **default features** (`rocksdb` + `randomx`),
+boots the ceremony mesh, asserts mint RPC is off, then runs:
 
 | Step | What it proves |
 | --- | --- |
-| Backend assert | RocksDB datadir (`CURRENT`, no `portable/`), `pow=randomx`, experimental `chain_id` |
+| Backend assert | RocksDB datadir, `pow=randomx`, `chain_id=agora-trident-testnet-1` |
+| Mint off | `agora_fundAddress` rejected without `AGORA_RPC_ALLOW_FUND` |
 | `smoke-tx` | TLT spend A→B mempool gossip |
 | `smoke-accounts` | OVL + DRC account transfers enter the template lane |
 | `smoke-ibd` | RandomX mine past artifact `pow_work_threshold` (8) + tip converge |
 | `smoke-accounts-confirm` | Recipient balances show confirmed OVL/DRC account path |
 | `smoke-finality` | OVL+DRC checkpoint attest → `Finalized` on both nodes |
 
-Recorded green on a RandomX+RocksDB host (2026-12-08): miner banner
-`agora-miner: RandomX loop`, IBD of 10 blocks, tip `blue_score=11` with
-`pow_work_met=true`, dual-PoS `Finalized` on A and B. Maturity remains
-**Experimental** — not Public testnet, not ceremony-final, not mainnet.
-
 Manual equivalent:
 
 ```bash
-./scripts/experimental_trident_mesh.sh build
-./scripts/experimental_trident_mesh.sh wipe
-./scripts/experimental_trident_mesh.sh seeder          # terminal 0
-./scripts/experimental_trident_mesh.sh node-a          # terminal 1
+./scripts/public_trident_mesh.sh build
+./scripts/public_trident_mesh.sh wipe
+./scripts/public_trident_mesh.sh seeder          # terminal 0
+./scripts/public_trident_mesh.sh node-a          # terminal 1
 # wait until A is listening, then:
-AGORA_BOOTSTRAP=/ip4/127.0.0.1/tcp/16121/p2p/<node-a-peerid> \
-  ./scripts/experimental_trident_mesh.sh node-b        # terminal 2
-./scripts/experimental_trident_mesh.sh wait-peers
-./scripts/experimental_trident_mesh.sh smoke-tx
-./scripts/experimental_trident_mesh.sh smoke-accounts
-./scripts/experimental_trident_mesh.sh smoke-ibd       # mines ≥ pow_work_threshold+2
-./scripts/experimental_trident_mesh.sh smoke-accounts-confirm
-./scripts/experimental_trident_mesh.sh smoke-finality
+AGORA_BOOTSTRAP=/ip4/127.0.0.1/tcp/16131/p2p/<node-a-peerid> \
+  ./scripts/public_trident_mesh.sh node-b        # terminal 2
+./scripts/public_trident_mesh.sh wait-peers
+./scripts/public_trident_mesh.sh smoke-tx
+./scripts/public_trident_mesh.sh smoke-accounts
+./scripts/public_trident_mesh.sh smoke-ibd
+./scripts/public_trident_mesh.sh smoke-accounts-confirm
+./scripts/public_trident_mesh.sh smoke-finality
+./scripts/public_trident_mesh.sh faucet          # optional treasury faucet
 ```
 
-#### Lab-only fallback (does **not** close M1)
+### M1 Experimental mesh (still available)
+
+```bash
+./scripts/experimental_trident_mesh.sh smoke-all
+```
+
+Uses `trident.experimental.public-testnet.json`. Does not close M3.
+
+### M2 Ceremony freeze prove
+
+```bash
+./scripts/trident_ceremony_freeze.sh prove
+```
+
+Freeze-ready + live `TridentHeader` state-root match. Prerequisite for M3.
+
+#### Lab-only fallback (does **not** close M3)
 
 `--no-default-features` uses portable `$AGORA_DATA/portable/state.bin` and the
-SHA-256 RandomX hasher fallback when `rust-randomx` cannot link. Documenting a
-host linker/`libstdc++` blocker is ops notes only — it does **not** close M1.
-Opt in explicitly:
+SHA-256 RandomX hasher fallback when `rust-randomx` cannot link. Opt in
+explicitly:
 
 ```bash
-AGORA_ALLOW_SHA256_FALLBACK=1 ./scripts/experimental_trident_mesh.sh build
-# … then the same mesh commands with AGORA_ALLOW_SHA256_FALLBACK=1
+AGORA_ALLOW_SHA256_FALLBACK=1 ./scripts/public_trident_mesh.sh build
 ```
-
-Default compose stays on frozen v2.
-
-## Quick start (Docker)
-
-```bash
-docker compose up --build seeder node-a
-# optional second peer
-docker compose up --build node-b
-# mine a few blocks
-docker compose run --rm miner
-# faucet (requires AGORA_RPC_ALLOW_FUND on node-a)
-docker compose up faucet
-```
-
-Host RPC: `http://127.0.0.1:8545/rpc`.
 
 ## Multi-host bootstrap
 
@@ -126,9 +137,12 @@ Host RPC: `http://127.0.0.1:8545/rpc`.
    - `AGORA_LISTEN=/ip4/0.0.0.0/tcp/16111`
    - `AGORA_DNS_SEEDER=http://<seeder-host>:18080`
    - `AGORA_RPC_ALLOW_PUBLIC_BIND=1`
+   - `AGORA_TRIDENT_GENESIS_FILE=/path/to/trident.testnet.genesis.json`
+   - Clear `AGORA_GENESIS_FILE`
    - Prefer `AGORA_RPC_TOKEN=<secret>` on any non-loopback RPC
+   - Do **not** set `AGORA_RPC_ALLOW_FUND` on shared peers
 3. Peers dial the seeder phonebook (HTTP JSON), then gossip + headers-first IBD.
-4. Publish the seeder URL and genesis hash in release notes.
+4. Publish the seeder URL and ceremony genesis hash in release notes.
 
 TLS: terminate HTTPS for RPC with a reverse proxy (Caddy/nginx); keep node bind
 on localhost or a private interface behind the proxy. P2P remains libp2p TCP.
@@ -137,14 +151,19 @@ on localhost or a private interface behind the proxy. P2P remains libp2p TCP.
 
 | Network | Algorithm | Notes |
 | --- | --- | --- |
-| testnet / mainnet (planned) | **RandomX only** | `AGORA_POW_ALGO` ignored |
-| dev | RandomX default; kHeavyHash via env | Lab / stratum experiments |
+| Public testnet / mainnet (planned) | **RandomX only** | `AGORA_POW_ALGO` ignored; no silent SHA-256 / kHeavyHash fallback |
+| Experimental / lab | RandomX default | SHA-256 hasher only with explicit `AGORA_ALLOW_SHA256_FALLBACK=1` |
+| Dev | RandomX default; kHeavyHash via env | Lab / stratum experiments |
 
 ## Faucet policy (A7)
 
-- **Default:** `AGORA_FAUCET_MODE=treasury` — signed spends from BIP-44 external(0)
-  (`AGORA_FAUCET_MNEMONIC`, default = testnet premine `abandon … about`).
-- Lab opt-in mint: `AGORA_FAUCET_MODE=mint` + node `AGORA_RPC_ALLOW_FUND=1`.
+- **Public Trident default:** `AGORA_FAUCET_MODE=treasury` +
+  `AGORA_FAUCET_SECRET_HEX` = ceremony TLT secret (`0xb3` repeating) —
+  signed spends from the genesis TLT allocation. No mint RPC.
+- **Legacy v2:** `AGORA_FAUCET_MODE=treasury` + BIP-44
+  `AGORA_FAUCET_MNEMONIC` (default = testnet premine `abandon … about`).
+- Lab opt-in mint: `AGORA_FAUCET_MODE=mint` + node `AGORA_RPC_ALLOW_FUND=1`
+  (never on shared Public testnet).
 - Cap with `AGORA_FAUCET_MAX_TOTAL`. Keep `agora_fundAddress` off on mainnet
   (already hard-disabled).
 

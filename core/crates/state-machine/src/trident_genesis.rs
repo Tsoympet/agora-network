@@ -1083,21 +1083,23 @@ pub fn experimental_public_testnet_artifact() -> TridentGenesisArtifact {
     artifact
 }
 
-/// Ceremony freeze candidate for public `agora-trident-testnet-1`.
+/// Ceremony-frozen artifact for public `agora-trident-testnet-1`.
 ///
 /// Deterministic generated secp256k1 validators (distinct from the
-/// Experimental mesh keys). Replaces UNFROZEN draft placeholders while
-/// keeping maturity **Experimental** / freeze-ready. Does **not** declare
-/// Public testnet or mainnet. Default ops stay on frozen v2 until M3.
+/// Experimental mesh keys). Maturity label is **Public testnet** after M3
+/// ops declaration (default compose + seeder/faucet/runbook + RandomX
+/// multi-node IBD/finality). Consensus identity hashes omit `maturity`;
+/// hashed wallet/emission note strings stay as frozen at M2. Not mainnet.
 pub fn ceremony_testnet_artifact() -> TridentGenesisArtifact {
     const DRAFT: &str = include_str!("../../../../docs/genesis/trident.testnet.genesis.draft.json");
     let mut artifact = TridentGenesisArtifact::from_json(DRAFT).expect("public draft parses");
-    artifact.maturity = "Experimental".into();
+    artifact.maturity = "Public testnet".into();
     artifact.chain_name = "Agora Trident Testnet".into();
     artifact.chain_id = CEREMONY_TESTNET_CHAIN_ID.into();
     artifact.timestamp_ms = CEREMONY_TESTNET_TIMESTAMP_MS;
     artifact.bits = Some(0);
     artifact.wallet.coin_type_status = "registered".into();
+    // Hashed at M2 — do not rewrite or consensus identity changes.
     artifact.wallet.notes =
         "Ceremony freeze-ready BIP-44. Generated secp256k1 keys. Not Public testnet. Not mainnet."
             .into();
@@ -1173,10 +1175,10 @@ pub fn ceremony_testnet_artifact() -> TridentGenesisArtifact {
         set.genesis_set = vec![validator];
     }
     artifact.notes = vec![
-        "Ceremony freeze-ready artifact for agora-trident-testnet-1.".into(),
+        "Ceremony-frozen artifact for agora-trident-testnet-1 (M2 freeze + M3 ops).".into(),
         "Generated secp256k1 validators and allocations. RandomX-only.".into(),
         "Dual-PoS genesis validators are present so finality can fire after the PoW work threshold.".into(),
-        "Maturity remains Experimental. Not Public testnet. Not mainnet.".into(),
+        "Maturity: Public testnet after default ops + seeder/faucet/runbook + RandomX multi-node IBD/finality. Not mainnet.".into(),
     ];
     artifact.genesis_hash = artifact.consensus_identity_hash().to_hex();
     artifact.network_fingerprint = artifact.compute_network_fingerprint().to_hex();
@@ -1545,7 +1547,7 @@ mod tests {
         assert_eq!(artifact.chain_id, CEREMONY_TESTNET_CHAIN_ID);
         assert_eq!(artifact.chain_id, "agora-trident-testnet-1");
         assert_eq!(artifact.timestamp_ms, CEREMONY_TESTNET_TIMESTAMP_MS);
-        assert_eq!(artifact.maturity, "Experimental");
+        assert_eq!(artifact.maturity, "Public testnet");
         assert_eq!(artifact.bits, Some(0));
         assert_eq!(artifact.pow.algorithm, "randomx");
         assert_eq!(runtime.pow_algorithm, PowAlgorithm::RandomX);
@@ -1588,7 +1590,7 @@ mod tests {
         assert_eq!(file.network_fingerprint, builder.network_fingerprint);
         assert_eq!(file.chain_id, builder.chain_id);
         assert_eq!(file.timestamp_ms, builder.timestamp_ms);
-        assert_eq!(file.maturity, "Experimental");
+        assert_eq!(file.maturity, "Public testnet");
         assert_eq!(
             file.ovl_validators.genesis_set[0].consensus_public_key,
             builder.ovl_validators.genesis_set[0].consensus_public_key

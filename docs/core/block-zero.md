@@ -107,18 +107,15 @@ fork. The claim does not mint.
   fail-closed draft gate. Tooling does not rewrite that file.
 - [`trident.experimental.public-testnet.json`](../genesis/trident.experimental.public-testnet.json)
   remains the Experimental mesh artifact (distinct
-  `agora-trident-experimental-testnet-1` chain id). Default docker-compose
-  stays on frozen v2; the `experimental-trident` profile is the only compose
-  path that points at it. Default ops must not point at the ceremony
-  artifact until **M3**.
-- Frozen v2 `AGORA_GENESIS_FILE` / default docker-compose still boot the
-  TLT-only testnet, which has no OVL/DRC genesis validators, so dual-PoS
-  never finalizes on that mesh.
+  `agora-trident-experimental-testnet-1` chain id) via the
+  `experimental-trident` compose profile.
+- Default docker-compose boots the ceremony artifact
+  (`AGORA_TRIDENT_GENESIS_FILE`). Frozen v2 stays on the `legacy-v2`
+  profile (no OVL/DRC genesis validators → never finalizes).
 - Gossip, mining templates, and IBD continue to identify blocks by
   `BlockHeader` hash. That is required to keep frozen v2 history. The
   Trident header commitment is a Meta identity, not a GHOSTDAG parent.
 
-**M2** is closed when freeze-ready passes and live state root matches
-`TridentHeader`. Public testnet (**M3**) still requires default ops,
-seeder/faucet/runbook, and RandomX multi-node IBD + finality on a shared
-mesh. Do not upgrade the maturity label until that declaration.
+**M2** closed freeze-ready + live state root match. **M3** closed Public
+testnet declaration (default ops + seeder/faucet/runbook +
+`./scripts/public_trident_mesh.sh prove`). Not mainnet.

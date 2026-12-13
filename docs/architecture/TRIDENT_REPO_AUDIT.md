@@ -199,18 +199,11 @@ is the only programmable domain.
 
 These are real unfinished paths, not parity slogans:
 
-1. **Public Trident testnet declaration (M3)** — M2 ceremony freeze-ready
-   artifact `docs/genesis/trident.testnet.genesis.json` passes
-   `validate_freeze_ready` for `agora-trident-testnet-1` and live
-   materialize requires `compose_trident_state_root` ==
-   `TridentHeader.state_root` (`./scripts/trident_ceremony_freeze.sh prove`).
-   Maturity remains **Experimental**; generated secp256k1 keys; not
-   mainnet. The UNFROZEN draft stays fail-closed. Default docker-compose
-   still boots frozen v2. An Experimental mesh artifact
-   (`agora-trident-experimental-testnet-1`) remains for M1 smoke. Public
-   testnet is **not** declared until default ops + seeder/faucet/runbook
-   + RandomX multi-node IBD/finality. Frozen v2 TLT peers still never
-   finalize (empty OVL/DRC genesis sets).
+1. **External audit + soak (Audited production)** — Public testnet (**M3**)
+   is declared: ceremony genesis in default ops, seeder/faucet/runbook,
+   and `./scripts/public_trident_mesh.sh prove` (RandomX+RocksDB dual-PoS).
+   Not mainnet. The UNFROZEN draft stays fail-closed. Legacy frozen v2
+   remains on the `legacy-v2` compose profile (never finalizes).
 2. **Civic votes stay local-admin** — `CivicSnapshot` / forum / Ecclesia
    RPC cannot honestly become a consensus lane. Types have no secp256k1
    envelope, vote weight is caller-supplied (`raw_balance` /

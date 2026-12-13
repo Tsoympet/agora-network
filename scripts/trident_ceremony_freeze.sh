@@ -103,7 +103,7 @@ cmd_prove() {
   cmd_materialize
   echo
   echo "M2 PROVE PASS: freeze-ready + live state root matches TridentHeader"
-  echo "Maturity remains Experimental / freeze-ready — NOT Public testnet"
+  echo "M3 Public testnet ops: ./scripts/public_trident_mesh.sh prove"
 }
 
 cmd_wipe() {

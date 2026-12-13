@@ -11,7 +11,7 @@ bytecode, Hook, or contract API.
 | Network | Artifact | Status |
 | --- | --- | --- |
 | Trident testnet draft | [`trident.testnet.genesis.draft.json`](trident.testnet.genesis.draft.json) | **Draft** (UNFROZEN; fail-closed freeze-ready gate) |
-| Trident testnet ceremony | [`trident.testnet.genesis.json`](trident.testnet.genesis.json) | **Experimental** freeze-ready (`agora-trident-testnet-1`; generated keys; **not** Public testnet) |
+| Trident testnet ceremony | [`trident.testnet.genesis.json`](trident.testnet.genesis.json) | **Public testnet** (`agora-trident-testnet-1`; M2 freeze + M3 default ops; generated keys; **not** mainnet) |
 | Experimental public-testnet | [`trident.experimental.public-testnet.json`](trident.experimental.public-testnet.json) | **Experimental** freeze-ready (`agora-trident-experimental-testnet-1`; generated keys; not mainnet) |
 | Trident mainnet | TBD | Not bootable until human freeze |
 
@@ -87,10 +87,10 @@ Or run the one-shot M2 prove (freeze-ready + live state-root match):
 
 That ceremony file uses `chain_id` `agora-trident-testnet-1`, generated
 secp256k1 OVL/DRC validators (distinct from the Experimental mesh keys),
-nonzero timestamp, RandomX-only PoW, and dual-PoS genesis sets. Maturity
-remains **Experimental** / freeze-ready. It is **not** a Public testnet
-declaration and **not** mainnet. The UNFROZEN draft stays checked in as
-the fail-closed schema/working-defaults reference.
+nonzero timestamp, RandomX-only PoW, and dual-PoS genesis sets. After M3
+(default ops + seeder/faucet/runbook + RandomX multi-node IBD/finality)
+maturity is **Public testnet**. It is **not** mainnet. The UNFROZEN draft
+stays checked in as the fail-closed schema/working-defaults reference.
 
 The Experimental mesh artifact (distinct chain id) also passes freeze-ready:
 
@@ -151,18 +151,20 @@ cargo run -p agora-node -- genesis trident materialize \
   --data /tmp/trident-experimental
 ```
 
-Docker default compose still boots frozen v2. The opt-in profile
-`experimental-trident` points `AGORA_TRIDENT_GENESIS_FILE` at the
-Experimental mesh file and clears `AGORA_GENESIS_FILE`. Do not call that
-profile Public testnet or mainnet. Do not point default compose at the
-ceremony artifact until **M3**.
+Docker **default** compose boots the ceremony artifact
+(`AGORA_TRIDENT_GENESIS_FILE` → `trident.testnet.genesis.json`, v2 loader
+cleared). Profile `legacy-v2` retains frozen TLT v2. Profile
+`experimental-trident` retains the Experimental mesh file. Prove Public
+testnet mesh with:
+
+```bash
+./scripts/public_trident_mesh.sh prove
+```
 
 Gossip and mining still use `Block`/`BlockHeader`. Dual-PoS can finalize
-on freeze-ready artifacts because OVL+DRC genesis validators are
-populated. **M2** closes freeze-ready + live root match for
-`agora-trident-testnet-1`. **M3** (Public testnet declaration) still
-requires default ops, seeder/faucet/runbook, and RandomX multi-node
-IBD + finality.
+because OVL+DRC genesis validators are populated. **M2** closed
+freeze-ready + live root match. **M3** closes Public testnet declaration
+(default ops + seeder/faucet/runbook + RandomX multi-node IBD + finality).
 
 Recorded ceremony identities (regenerate only via
 `agora-node genesis trident emit --builder ceremony-testnet`):

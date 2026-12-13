@@ -2,7 +2,7 @@
   "network": "testnet",
   "version": 3,
   "schema": "agora-trident-genesis-v3",
-  "maturity": "Experimental",
+  "maturity": "Public testnet",
   "chain_name": "Agora Trident Testnet",
   "chain_id": "agora-trident-testnet-1",
   "timestamp_ms": 1735688000000,
@@ -171,9 +171,9 @@
     }
   ],
   "notes": [
-    "Ceremony freeze-ready artifact for agora-trident-testnet-1.",
+    "Ceremony-frozen artifact for agora-trident-testnet-1 (M2 freeze + M3 ops).",
     "Generated secp256k1 validators and allocations. RandomX-only.",
     "Dual-PoS genesis validators are present so finality can fire after the PoW work threshold.",
-    "Maturity remains Experimental. Not Public testnet. Not mainnet."
+    "Maturity: Public testnet after default ops + seeder/faucet/runbook + RandomX multi-node IBD/finality. Not mainnet."
   ]
 }
