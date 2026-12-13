@@ -50,9 +50,18 @@ print(max(thr + 2, 10))
 PY
 )"
 SMOKE_IBD_BLOCKS="${AGORA_SMOKE_IBD_BLOCKS:-$DEFAULT_IBD_BLOCKS}"
-# Ceremony TLT allocation (secret 0xb3 repeating).
-TLT_MINER="agoratest1z0e00kyzluaap4vgclv6grr2djmk2prhy4txdn"
-CEREMONY_TLT_SECRET="$(python3 -c 'print("b3"*32)')"
+# Ceremony-owned operator secrets (not embedded lab fill 0xb1/0xb2/0xb3).
+SECRETS_FILE="${AGORA_CEREMONY_SECRETS_FILE:-$ROOT/docs/genesis/ceremony-testnet.operator-secrets.json}"
+TLT_MINER="$(python3 - "$SECRETS_FILE" <<'PY'
+import json, sys
+print(json.load(open(sys.argv[1]))["tlt"]["address_bech32"])
+PY
+)"
+CEREMONY_TLT_SECRET="$(python3 - "$SECRETS_FILE" <<'PY'
+import json, sys
+print(json.load(open(sys.argv[1]))["tlt"]["secret_hex"])
+PY
+)"
 ALLOW_SHA256_FALLBACK="${AGORA_ALLOW_SHA256_FALLBACK:-0}"
 LOG_DIR="${AGORA_MESH_LOG_DIR:-$ROOT/data/public-trident-logs}"
 
@@ -190,7 +199,8 @@ Public Trident testnet local mesh
   node-a     DATA=$DATA_A  LISTEN=$LISTEN_A  RPC=$RPC_A
   node-b     DATA=$DATA_B  LISTEN=$LISTEN_B  RPC=$RPC_B
   seeder     $SEEDER_BIND
-  faucet     $FAUCET_BIND (treasury secret 0xb3; no mint)
+  faucet     $FAUCET_BIND (operator secrets file; no mint)
+  secrets    $SECRETS_FILE
   ibd_blocks = $SMOKE_IBD_BLOCKS (pow_work_threshold-aware)
   AGORA_GENESIS_FILE is unset (v2 loader off)
 
@@ -261,7 +271,7 @@ assert_no_fund_rpc() {
   local body
   body="$(curl -sS --connect-timeout 2 "$RPC_A" \
     -H 'content-type: application/json' \
-    -d '{"id":1,"method":"agora_fundAddress","params":{"address":"agoratest1z0e00kyzluaap4vgclv6grr2djmk2prhy4txdn","amount":1}}' 2>/dev/null || true)"
+    -d "{\"id\":1,\"method\":\"agora_fundAddress\",\"params\":{\"address\":\"${TLT_MINER}\",\"amount\":1}}" 2>/dev/null || true)"
   if echo "$body" | grep -qi 'fundAddress disabled\|disabled\|AGORA_RPC_ALLOW_FUND'; then
     echo "mint RPC disabled OK"
     return 0
@@ -372,7 +382,8 @@ case "$cmd" in
     export AGORA_FAUCET_MODE=treasury
     export AGORA_FAUCET_SECRET_HEX="${AGORA_FAUCET_SECRET_HEX:-$CEREMONY_TLT_SECRET}"
     export AGORA_FAUCET_COOLDOWN_SECS="${AGORA_FAUCET_COOLDOWN_SECS:-5}"
-    echo "public faucet on $FAUCET_BIND → $RPC_A (treasury secret; no mint)"
+    export AGORA_CEREMONY_SECRETS_FILE="$SECRETS_FILE"
+    echo "public faucet on $FAUCET_BIND → $RPC_A (operator TLT secret; no mint)"
     run_bin agora-testnet-faucet
     ;;
   tips)

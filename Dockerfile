@@ -36,7 +36,7 @@ ENV AGORA_NETWORK=testnet \
     AGORA_LISTEN=/ip4/0.0.0.0/tcp/16111 \
     AGORA_GENESIS_FILE= \
     AGORA_TRIDENT_GENESIS_FILE=/agora/genesis/trident.testnet.genesis.json \
-    AGORA_MINER_ADDRESS=agoratest1z0e00kyzluaap4vgclv6grr2djmk2prhy4txdn
+    AGORA_MINER_ADDRESS=agoratest19vjhx2cxkdt8305y0l28vuaa99gv2sfgaxsafd
 VOLUME ["/data"]
 EXPOSE 8545 16111
 ENTRYPOINT ["agora-node"]

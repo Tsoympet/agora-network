@@ -14,13 +14,16 @@ UNFROZEN draft
 [`../genesis/trident.testnet.genesis.draft.json`](../genesis/trident.testnet.genesis.draft.json)
 remains fail-closed for freeze-ready checks.
 
-Ceremony identities (unchanged from M2 freeze):
+Ceremony identities (M3 rotation: ceremony-owned public keys; retired M2 lab fill `0xb1/0xb2/0xb3`):
 
 ```text
 chain_id: agora-trident-testnet-1
-artifact identity (genesis_hash field): cec9f40bb1fb6ecc3d6094969898f7d185790b099e8aae659d804a028e9c29fa
-network_fingerprint: d712687b82fae308e6a78b9f13d80717b16bc9067f86a73f024d9845533afda6
+artifact identity (genesis_hash field): cf78ec685f214a954b6183b219f7bf8f0e88671f8523d9e027059b87b2f92342
+network_fingerprint: ead494678df9e049eac7ed922dd67d2d8f8e3a01639b075718930671bfedad1d
 ```
+
+Operator secrets (faucet / dual-PoS attest): [`../genesis/ceremony-testnet.operator-secrets.json`](../genesis/ceremony-testnet.operator-secrets.json).
+Consensus builders embed **public keys only**.
 
 ## Quick start (Docker — default ops)
 
@@ -158,7 +161,7 @@ on localhost or a private interface behind the proxy. P2P remains libp2p TCP.
 ## Faucet policy (A7)
 
 - **Public Trident default:** `AGORA_FAUCET_MODE=treasury` +
-  `AGORA_FAUCET_SECRET_HEX` = ceremony TLT secret (`0xb3` repeating) —
+  `AGORA_FAUCET_SECRET_HEX` from ceremony operator secrets (TLT) —
   signed spends from the genesis TLT allocation. No mint RPC.
 - **Legacy v2:** `AGORA_FAUCET_MODE=treasury` + BIP-44
   `AGORA_FAUCET_MNEMONIC` (default = testnet premine `abandon … about`).

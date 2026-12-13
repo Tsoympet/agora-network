@@ -1,24 +1,66 @@
 #!/usr/bin/env node
 /**
- * Public Trident testnet mesh smoke (ceremony keys 0xb1/0xb2/0xb3).
+ * Public Trident testnet mesh smoke (ceremony-owned operator secrets).
  *
- *   node --experimental-strip-types scripts/public_trident_smoke.mjs tx
- *   node --experimental-strip-types scripts/public_trident_smoke.mjs accounts
- *   node --experimental-strip-types scripts/public_trident_smoke.mjs finality
- *   node --experimental-strip-types scripts/public_trident_smoke.mjs assert-backend
+ * Loads OVL/DRC/TLT secrets from
+ *   docs/genesis/ceremony-testnet.operator-secrets.json
+ * or AGORA_CEREMONY_SECRETS_FILE / AGORA_CEREMONY_{OVL,DRC,TLT}_SECRET.
  *
- * M3 exit criteria require default-features RandomX + RocksDB against
- * agora-trident-testnet-1. SHA-256 / --no-default-features does not close M3.
+ * Does not embed 0xb1/0xb2/0xb3 lab fill keys.
  */
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 import { createLightClient } from "../apps/shared/light-client/rpc.ts";
 import { accountFromSecretHex, sendTransferFromAccount } from "../apps/shared/light-client/wallet.ts";
 import { sendAccountTransferFromSecret } from "../apps/shared/light-client/typed-lanes.ts";
 import { sendCheckpointAttestation } from "../apps/shared/light-client/typed-lanes-finality.ts";
 
-const TLT_SECRET = "b3".repeat(32);
-const OVL_SECRET = "b1".repeat(32);
-const DRC_SECRET = "b2".repeat(32);
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(HERE, "..");
 const EXPECTED_CHAIN_ID = "agora-trident-testnet-1";
+
+function loadSecrets() {
+  const path =
+    process.env.AGORA_CEREMONY_SECRETS_FILE ||
+    join(ROOT, "docs/genesis/ceremony-testnet.operator-secrets.json");
+  let file = {};
+  try {
+    file = JSON.parse(readFileSync(path, "utf8"));
+  } catch (e) {
+    if (!process.env.AGORA_CEREMONY_OVL_SECRET) {
+      throw new Error(
+        `missing ceremony secrets at ${path} (or set AGORA_CEREMONY_{OVL,DRC,TLT}_SECRET): ${e}`,
+      );
+    }
+  }
+  const ovl = process.env.AGORA_CEREMONY_OVL_SECRET || file.ovl?.secret_hex;
+  const drc = process.env.AGORA_CEREMONY_DRC_SECRET || file.drc?.secret_hex;
+  const tlt = process.env.AGORA_CEREMONY_TLT_SECRET || file.tlt?.secret_hex;
+  if (!ovl || !drc || !tlt) {
+    throw new Error("ceremony secrets incomplete (need OVL, DRC, TLT secret_hex)");
+  }
+  // Refuse retired M2 lab fill keys.
+  for (const [name, hex] of [
+    ["OVL", ovl],
+    ["DRC", drc],
+    ["TLT", tlt],
+  ]) {
+    const lower = hex.toLowerCase();
+    if (/^(b1){32}$/.test(lower) || /^(b2){32}$/.test(lower) || /^(b3){32}$/.test(lower)) {
+      throw new Error(`${name} secret is retired M2 lab fill (0xb*); use ceremony-owned keys`);
+    }
+    if (/^(a1){32}$/.test(lower) || /^(a2){32}$/.test(lower) || /^(a3){32}$/.test(lower)) {
+      throw new Error(`${name} secret is Experimental mesh fill (0xa*); use ceremony-owned keys`);
+    }
+  }
+  return { ovl, drc, tlt, path };
+}
+
+const secrets = loadSecrets();
+const TLT_SECRET = secrets.tlt;
+const OVL_SECRET = secrets.ovl;
+const DRC_SECRET = secrets.drc;
 
 const rpcA = process.env.AGORA_RPC_A || "http://127.0.0.1:8565/rpc";
 const rpcB = process.env.AGORA_RPC_B || "http://127.0.0.1:8566/rpc";
@@ -49,6 +91,7 @@ async function assertBackend() {
   console.log(
     `node-a genesis=${info.genesis_hash} chain_id=${info.chain_id} pow=${info.pow_algorithm} bits=${info.bits}`,
   );
+  console.log(`ceremony secrets loaded from ${secrets.path || "env"}`);
   if (info.pow_algorithm !== "randomx") {
     throw new Error(`expected pow_algorithm=randomx, got ${info.pow_algorithm}`);
   }
@@ -106,7 +149,6 @@ async function smokeTx() {
 async function smokeAccounts() {
   await assertBackend();
   const clientA = createLightClient({ rpcUrl: rpcA });
-  const clientB = createLightClient({ rpcUrl: rpcB });
   const ovl = accountFromSecretHex(OVL_SECRET, "testnet");
   const drc = accountFromSecretHex(DRC_SECRET, "testnet");
   const tlt = accountFromSecretHex(TLT_SECRET, "testnet");
@@ -155,15 +197,8 @@ async function smokeAccounts() {
     );
     console.log(`  template account_transfers=${lanes.length} ovl=${ovlHit} drc=${drcHit}`);
     if (ovlHit && drcHit) {
-      try {
-        const tb = await rpcCall(rpcB, "agora_getBlockTemplate", []);
-        const bLanes = tb.account_transfers || tb.block?.account_transfers || [];
-        console.log(`  B template account_transfers=${bLanes.length}`);
-      } catch {
-        /* peer template optional */
-      }
       console.log("OVL/DRC account path OK — both transfers in node-a template");
-      return { ovlId: ovlSend.id, drcId: drcSend.id, recipient: tlt.addressHex };
+      return;
     }
     await sleep(1000);
   }

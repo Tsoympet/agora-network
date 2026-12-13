@@ -92,11 +92,7 @@ impl FaucetService {
         rpc_url: impl Into<String>,
         mnemonic: impl Into<String>,
     ) -> Self {
-        Self::treasury_signer(
-            config,
-            rpc_url,
-            TreasurySigner::Mnemonic(mnemonic.into()),
-        )
+        Self::treasury_signer(config, rpc_url, TreasurySigner::Mnemonic(mnemonic.into()))
     }
 
     /// Public Trident constructor: signed spends from a raw ceremony secret.
@@ -149,10 +145,11 @@ impl FaucetService {
     pub async fn balance(&self, address: &Address) -> Result<Amount> {
         match &self.target {
             FundingTarget::Memory(backend) => Ok(backend.get_balance(address)),
-            FundingTarget::Node { rpc_url }
-            | FundingTarget::Treasury { rpc_url, .. } => node_rpc::get_balance(rpc_url, address)
-                .await
-                .map_err(FaucetError::Backend),
+            FundingTarget::Node { rpc_url } | FundingTarget::Treasury { rpc_url, .. } => {
+                node_rpc::get_balance(rpc_url, address)
+                    .await
+                    .map_err(FaucetError::Backend)
+            }
         }
     }
 
@@ -243,7 +240,7 @@ mod tests {
         let s = FaucetService::treasury_secret_hex(
             FaucetConfig::default(),
             "http://127.0.0.1:8545/rpc",
-            "b3".repeat(32),
+            "e5baeb128533a6d5ec78a68ccfeb0eab193f763e40e3415a09e37429e9869658",
         );
         assert!(s.is_treasury());
     }

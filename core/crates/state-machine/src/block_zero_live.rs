@@ -769,15 +769,16 @@ mod tests {
         );
         verify_trident_datadir_identity(&store, &live.record.datadir_identity).unwrap();
 
-        let ovl = agora_crypto::KeyPair::from_secret_bytes(&[0xb1; 32])
-            .unwrap()
-            .address();
-        let drc = agora_crypto::KeyPair::from_secret_bytes(&[0xb2; 32])
-            .unwrap()
-            .address();
-        let tlt = agora_crypto::KeyPair::from_secret_bytes(&[0xb3; 32])
-            .unwrap()
-            .address();
+        let ovl = agora_types::Address::from_bech32(
+            &artifact.ovl_validators.genesis_set[0].withdrawal_address,
+        )
+        .expect("ceremony OVL address");
+        let drc = agora_types::Address::from_bech32(
+            &artifact.drc_validators.genesis_set[0].withdrawal_address,
+        )
+        .expect("ceremony DRC address");
+        let tlt = agora_types::Address::from_bech32(&artifact.initial_allocations[0].address)
+            .expect("ceremony TLT address");
         assert_eq!(
             load_account(&store, NativeAssetId::OVL, &ovl)
                 .unwrap()

@@ -39,7 +39,7 @@ services:
       AGORA_DNS_SEEDER: http://seeder:18080
       AGORA_GENESIS_FILE: ""
       AGORA_TRIDENT_GENESIS_FILE: /agora/genesis/trident.testnet.genesis.json
-      AGORA_MINER_ADDRESS: agoratest1z0e00kyzluaap4vgclv6grr2djmk2prhy4txdn
+      AGORA_MINER_ADDRESS: agoratest19vjhx2cxkdt8305y0l28vuaa99gv2sfgaxsafd
       AGORA_ARCHIVAL: "1"
     volumes:
       - node-a-data:/data
@@ -60,7 +60,7 @@ services:
       AGORA_DNS_SEEDER: http://seeder:18080
       AGORA_GENESIS_FILE: ""
       AGORA_TRIDENT_GENESIS_FILE: /agora/genesis/trident.testnet.genesis.json
-      AGORA_MINER_ADDRESS: agoratest1z0e00kyzluaap4vgclv6grr2djmk2prhy4txdn
+      AGORA_MINER_ADDRESS: agoratest19vjhx2cxkdt8305y0l28vuaa99gv2sfgaxsafd
     volumes:
       - node-b-data:/data
     ports:
@@ -76,8 +76,9 @@ services:
       AGORA_FAUCET_BIND: 0.0.0.0:18081
       AGORA_RPC_URL: http://node-a:8545/rpc
       AGORA_FAUCET_MODE: treasury
-      # Ceremony TLT allocation secret (0xb3 repeating). Non-mint treasury spends.
-      AGORA_FAUCET_SECRET_HEX: "b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3"
+      # Ceremony-owned TLT operator secret (see docs/genesis/ceremony-testnet.operator-secrets.json).
+      # Override via env for deployments; do not use retired 0xb3 lab fill.
+      AGORA_FAUCET_SECRET_HEX: "${AGORA_FAUCET_SECRET_HEX:-e5baeb128533a6d5ec78a68ccfeb0eab193f763e40e3415a09e37429e9869658}"
       AGORA_FAUCET_COOLDOWN_SECS: "60"
       AGORA_FAUCET_MAX_TOTAL: "100000000000"
     ports:

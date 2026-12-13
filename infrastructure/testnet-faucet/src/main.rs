@@ -9,7 +9,7 @@
 //! - `AGORA_FAUCET_MODE` — `treasury` (default, signed spends) or `mint` (lab `agora_fundAddress`)
 //! - `AGORA_FAUCET_MNEMONIC` — BIP-39 for treasury spends (default: testnet premine abandon phrase)
 //! - `AGORA_FAUCET_SECRET_HEX` — raw 32-byte secret (64 hex chars); preferred for Trident
-//!   ceremony TLT treasury (`0xb3` repeating). When set, overrides the mnemonic.
+//!   ceremony TLT treasury (operator secrets file). When set, overrides the mnemonic.
 //! - `AGORA_RPC_TOKEN` — bearer token when the node requires auth
 
 use std::sync::Arc;

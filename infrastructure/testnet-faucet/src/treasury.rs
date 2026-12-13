@@ -5,11 +5,9 @@
 //! - BIP-44 external(0) from `AGORA_FAUCET_MNEMONIC` (frozen v2 premine uses
 //!   the well-known `abandon … about` phrase), or
 //! - a raw secp256k1 secret via `AGORA_FAUCET_SECRET_HEX` (Trident ceremony
-//!   TLT allocation uses generated key `0xb3` repeating).
+//!   TLT allocation; load from `ceremony-testnet.operator-secrets.json`).
 
-use agora_crypto::{
-    derive_bip44, seed_from_mnemonic, sign_transaction_bound, Bip44Path, KeyPair,
-};
+use agora_crypto::{derive_bip44, seed_from_mnemonic, sign_transaction_bound, Bip44Path, KeyPair};
 use agora_types::{Address, Amount, Hash, OutPoint, Transaction, TxIn, TxOut};
 use serde_json::json;
 
@@ -237,12 +235,14 @@ mod tests {
 
     #[test]
     fn ceremony_tlt_secret_parses_and_matches_allocation_address() {
-        let secret = "b3".repeat(32);
-        let bytes = parse_secret_hex(&secret).unwrap();
+        // Ceremony-owned TLT secret from docs/genesis/ceremony-testnet.operator-secrets.json
+        // (not retired M2 lab fill 0xb3).
+        let secret = "e5baeb128533a6d5ec78a68ccfeb0eab193f763e40e3415a09e37429e9869658";
+        let bytes = parse_secret_hex(secret).unwrap();
         let kp = KeyPair::from_secret_bytes(&bytes).unwrap();
         assert_eq!(
             kp.address().to_bech32_hrp("agoratest"),
-            "agoratest1z0e00kyzluaap4vgclv6grr2djmk2prhy4txdn"
+            "agoratest19vjhx2cxkdt8305y0l28vuaa99gv2sfgaxsafd"
         );
     }
 }

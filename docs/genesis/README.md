@@ -167,13 +167,18 @@ freeze-ready + live root match. **M3** closes Public testnet declaration
 (default ops + seeder/faucet/runbook + RandomX multi-node IBD + finality).
 
 Recorded ceremony identities (regenerate only via
-`agora-node genesis trident emit --builder ceremony-testnet`):
+`agora-node genesis trident emit --builder ceremony-testnet`; builder uses
+**public keys only** — secrets live in
+[`ceremony-testnet.operator-secrets.json`](ceremony-testnet.operator-secrets.json)):
 
 ```text
 chain_id: agora-trident-testnet-1
-genesis_hash (artifact identity): cec9f40bb1fb6ecc3d6094969898f7d185790b099e8aae659d804a028e9c29fa
-network_fingerprint: d712687b82fae308e6a78b9f13d80717b16bc9067f86a73f024d9845533afda6
+genesis_hash (artifact identity): cf78ec685f214a954b6183b219f7bf8f0e88671f8523d9e027059b87b2f92342
+network_fingerprint: ead494678df9e049eac7ed922dd67d2d8f8e3a01639b075718930671bfedad1d
 ```
+
+Retired M2 lab fill secrets `0xb1/0xb2/0xb3` must not be used on the Public
+testnet mesh.
 
 Artifact identity is not the gossip Block 0 id. Materialize prints the
 live `BlockHeader` genesis hash separately.
