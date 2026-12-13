@@ -54,17 +54,28 @@ cargo run -p agora-node -- genesis trident verify \
   --mode freeze-ready
 ```
 
-The second command is expected to fail while the checked-in artifact contains
+The second command is expected to fail while the checked-in **draft** contains
 human-owned `UNFROZEN`, zero, provisional, allocation, and validator-set
-placeholders. CI must retain both outcomes. A future ceremony candidate may
-drop the `!` only after its recorded hashes and fingerprint recompute exactly.
-This gate does not load v3 into a node and does not establish Public testnet
-readiness.
+placeholders. CI must retain that fail-closed outcome on the draft. The M2
+ceremony artifact must pass freeze-ready and live root match:
+
+```bash
+cargo run -p agora-node -- genesis trident verify \
+  --file docs/genesis/trident.testnet.genesis.json \
+  --mode freeze-ready
+
+./scripts/trident_ceremony_freeze.sh prove
+```
+
+That gate materializes Block 0 and requires
+`LIVE_STATE_ROOT_MATCHES_TRIDENT_HEADER: yes`. It does **not** declare Public
+testnet readiness or change default docker-compose.
 
 Block 0 store tests cover in-memory staging plus RocksDB reopen, tamper, and
 no-partial-write cases for the candidate Meta envelope. Live materialization
-tests (`block_zero_live`) use `synthetic_freeze_ready_artifact()` only: they
-must write UTXO/account/validator/treasury state, require
+tests (`block_zero_live`) cover `synthetic_freeze_ready_artifact()`, the
+Experimental mesh artifact, and the ceremony `agora-trident-testnet-1`
+artifact: they must write UTXO/account/validator/treasury state, require
 `compose_trident_state_root` to equal the live `TridentHeader` state root, and
 leave the checked-in draft failing freeze-ready / materialize. They must not
 change v2 ignition identities.

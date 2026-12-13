@@ -1,0 +1,179 @@
+{
+  "network": "testnet",
+  "version": 3,
+  "schema": "agora-trident-genesis-v3",
+  "maturity": "Experimental",
+  "chain_name": "Agora Trident Testnet",
+  "chain_id": "agora-trident-testnet-1",
+  "timestamp_ms": 1735688000000,
+  "bits": 0,
+  "genesis_hash": "cec9f40bb1fb6ecc3d6094969898f7d185790b099e8aae659d804a028e9c29fa",
+  "network_fingerprint": "d712687b82fae308e6a78b9f13d80717b16bc9067f86a73f024d9845533afda6",
+  "state_transition_version": "agora-trident-state-v24",
+  "consensus_policy_version": "agora-trident-consensus-v2",
+  "governance_constitution_hash": "82ef5b8fd16f576cc5fd07f702637b29915d863f261b39ecd2fdce7b79577118",
+  "emergency_policy_hash": "530e46f9cf73d553c2256d5100475711453a1b3e8f15bf3f9f88e07e9c50934a",
+  "decimals": 8,
+  "wallet": {
+    "address_hrp": "agoratest",
+    "coin_type": 8888,
+    "coin_type_status": "registered",
+    "bip44_path_account0": "m/44'/8888'/0'/0/0",
+    "notes": "Ceremony freeze-ready BIP-44. Generated secp256k1 keys. Not Public testnet. Not mainnet."
+  },
+  "assets": {
+    "TLT": {
+      "id": "0x00",
+      "name": "Talanton",
+      "max_supply": 10000000000000000,
+      "decimals": 8,
+      "mineable": true,
+      "pow_algorithm": "randomx",
+      "genesis_allocation": 1000000000000000,
+      "staking_reward_reserve": 0,
+      "treasury_allocation": 1000000000,
+      "emission": {
+        "kind": null,
+        "initial_reward": 5000000000,
+        "halving_interval": 210000,
+        "reserve_base_units": null,
+        "epoch_reserve_drip": null,
+        "notes": null
+      },
+      "role": "L1 settlement / PoW security / base network fees"
+    },
+    "OVL": {
+      "id": "0x01",
+      "name": "Ovolos",
+      "max_supply": 2100000000000000000,
+      "decimals": 8,
+      "mineable": false,
+      "pow_algorithm": null,
+      "genesis_allocation": 2000000000,
+      "staking_reward_reserve": 210000000000000000,
+      "treasury_allocation": 1000000000,
+      "emission": {
+        "kind": "staking_reserve",
+        "initial_reward": null,
+        "halving_interval": null,
+        "reserve_base_units": 210000000000000000,
+        "epoch_reserve_drip": 1000000000,
+        "notes": "Ceremony freeze-ready staking reserve. Generated keys. Never PoW minted."
+      },
+      "role": "L1 execution gas / OVL validators / builder economy"
+    },
+    "DRC": {
+      "id": "0x02",
+      "name": "Drachma",
+      "max_supply": 600000000000000000,
+      "decimals": 8,
+      "mineable": false,
+      "pow_algorithm": null,
+      "genesis_allocation": 2000000000,
+      "staking_reward_reserve": 60000000000000000,
+      "treasury_allocation": 1000000000,
+      "emission": {
+        "kind": "staking_community_reserve",
+        "initial_reward": null,
+        "halving_interval": null,
+        "reserve_base_units": 60000000000000000,
+        "epoch_reserve_drip": 1000000000,
+        "notes": "Ceremony freeze-ready staking reserve. Generated keys. Never PoW minted."
+      },
+      "role": "L1 payments / DRC validators / community economy"
+    }
+  },
+  "treasuries": {
+    "tlt_security": {
+      "asset": "TLT",
+      "control": "governance-v1",
+      "allocation": 1000000000
+    },
+    "ovl_builder": {
+      "asset": "OVL",
+      "control": "governance-v1",
+      "allocation": 1000000000
+    },
+    "drc_community": {
+      "asset": "DRC",
+      "control": "governance-v1",
+      "allocation": 1000000000
+    }
+  },
+  "pow": {
+    "algorithm": "randomx",
+    "ghostdag_k": 18,
+    "target_block_time_ms": 1000,
+    "daa_window_size": 90,
+    "daa_max_adjustment_bits": 1,
+    "daa_min_level": 8,
+    "daa_max_level": 128
+  },
+  "finality": {
+    "model": "pow_plus_dual_pos",
+    "pow_work_threshold_policy": "minimum-blue-score-depth-v1",
+    "pow_work_threshold": 8,
+    "ovl_quorum_numerator": 2,
+    "ovl_quorum_denominator": 3,
+    "drc_quorum_numerator": 2,
+    "drc_quorum_denominator": 3,
+    "combine_stakes_by_price": false,
+    "admin_bypass": false
+  },
+  "ovl_validators": {
+    "max_validators": 16,
+    "min_self_bond": 1000000000,
+    "unbonding_period_checkpoints": 8,
+    "max_commission_bps": 2000,
+    "max_concentration_bps": 10000,
+    "genesis_set": [
+      {
+        "consensus_public_key": "03eef017846ec31a44edc6c7e8d26347f9914749ff5ca31eeb51841d501e74ed70",
+        "withdrawal_address": "agoratest1zp3n7v6nsucc4ggjxvul48w3kdk0nz3wrjcla0",
+        "self_bond": 1000000000,
+        "commission_bps": 100,
+        "metadata_hash": "2812ad41ff40a0f569dccaf05eeb5d9f2c77670591f09413030f274ad7dad633"
+      }
+    ]
+  },
+  "drc_validators": {
+    "max_validators": 16,
+    "min_self_bond": 1000000000,
+    "unbonding_period_checkpoints": 8,
+    "max_commission_bps": 2000,
+    "max_concentration_bps": 10000,
+    "genesis_set": [
+      {
+        "consensus_public_key": "036aa3da9b5c1d61956076cb3014ffdaa0996bacdae29ba4b89e39b4088f86ec78",
+        "withdrawal_address": "agoratest1tfyj3fczuqvdpgraqj074pgcsmzmcz247ex0st",
+        "self_bond": 1000000000,
+        "commission_bps": 100,
+        "metadata_hash": "bf88fd1a84ed0806b643015ee0b60353781f02748ace3c0fbf186a4ed961a748"
+      }
+    ]
+  },
+  "vesting_schedules": [],
+  "initial_allocations": [
+    {
+      "asset": "TLT",
+      "address": "agoratest1z0e00kyzluaap4vgclv6grr2djmk2prhy4txdn",
+      "amount": 1000000000000000
+    },
+    {
+      "asset": "OVL",
+      "address": "agoratest1zp3n7v6nsucc4ggjxvul48w3kdk0nz3wrjcla0",
+      "amount": 2000000000
+    },
+    {
+      "asset": "DRC",
+      "address": "agoratest1tfyj3fczuqvdpgraqj074pgcsmzmcz247ex0st",
+      "amount": 2000000000
+    }
+  ],
+  "notes": [
+    "Ceremony freeze-ready artifact for agora-trident-testnet-1.",
+    "Generated secp256k1 validators and allocations. RandomX-only.",
+    "Dual-PoS genesis validators are present so finality can fire after the PoW work threshold.",
+    "Maturity remains Experimental. Not Public testnet. Not mainnet."
+  ]
+}

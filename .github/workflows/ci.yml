@@ -166,6 +166,14 @@ jobs:
           export AGORA_SMOKE_TIMEOUT_SECS=600
           ./scripts/experimental_trident_mesh.sh smoke-all
 
+      - name: Ceremony freeze M2 (freeze-ready + TridentHeader state root)
+        run: |
+          export LIBCLANG_PATH="$(dirname "$(find /usr/lib -name 'libclang.so*' 2>/dev/null | head -1)")"
+          cargo build -p agora-node
+          export AGORA_NODE_BIN="$PWD/target/debug/agora-node"
+          ./scripts/trident_ceremony_freeze.sh verify
+          ./scripts/trident_ceremony_freeze.sh materialize
+
       - name: Bound signing vectors (Rust + TypeScript)
         run: |
           cargo test -p agora-crypto bound_signing_vector

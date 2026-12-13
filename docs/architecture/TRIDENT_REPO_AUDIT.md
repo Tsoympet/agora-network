@@ -167,13 +167,18 @@ is the only programmable domain.
 ## Persistence, genesis, CI
 
 - Testnet genesis v2 is frozen in-repo. Trident v3 public draft remains
-  **UNFROZEN**. Mainnet is not bootable.
+  **UNFROZEN** (fail-closed). Mainnet is not bootable. Public Trident
+  testnet is not declared.
+- `docs/genesis/trident.testnet.genesis.json` is the **M2** ceremony
+  freeze-ready artifact (`agora-trident-testnet-1`, generated secp256k1
+  validators, RandomX, dual-PoS). Maturity **Experimental**. Prove with
+  `./scripts/trident_ceremony_freeze.sh prove`. Not Public testnet.
 - `docs/genesis/trident.experimental.public-testnet.json` is a labeled
-  **Experimental public-testnet** freeze-ready artifact (generated
-  secp256k1 validators, `agora-trident-experimental-testnet-1`, RandomX,
-  dual-PoS genesis sets). Not ceremony-final. Not mainnet. Default
-  docker-compose stays on frozen v2; profile `experimental-trident` is
-  the only compose path that points at it.
+  **Experimental** mesh freeze-ready artifact (generated secp256k1
+  validators, `agora-trident-experimental-testnet-1`, RandomX, dual-PoS
+  genesis sets). Not mainnet. Default docker-compose stays on frozen v2;
+  profile `experimental-trident` is the only compose path that points at
+  it.
 - Freeze-ready v3 artifacts (not the public draft) can be materialized into
   live Block 0 UTXO/account/treasury/validator state. `compose_trident_state_root`
   must equal the live `TridentHeader` state root before commit.
@@ -194,21 +199,18 @@ is the only programmable domain.
 
 These are real unfinished paths, not parity slogans:
 
-1. **Public Trident testnet freeze** — the checked-in v3 draft
-   (`agora-trident-testnet-1`) is UNFROZEN. Ceremony must still supply
-   allocations, validator keys, hashes, timestamp, bits, and a Block 0
-   nonce when bits are nonzero. An Experimental freeze-ready artifact
-   (`agora-trident-experimental-testnet-1`) now exists with generated
-   keys and dual-PoS genesis validators; it is not ceremony-final and
-   does not declare Public testnet. A local two-node host run against
-   that artifact booted, mined one SHA-256-fallback block, IBDed, and
-   finalized after OVL+DRC attestations (`docs/ops/PUBLIC_TESTNET.md`).
-   That run is not a RandomX public mesh (this host cannot link
-   `libstdc++` / `rust-randomx`). Frozen v2 TLT peers still never
-   finalize (empty OVL/DRC genesis sets). Trident boot now copies the
-   artifact `pow_work_threshold` into live `FinalityPowPolicy`
-   (`minimum-blue-score-depth-v1`). The recorded host run used the
-   previous default depth `1`.
+1. **Public Trident testnet declaration (M3)** — M2 ceremony freeze-ready
+   artifact `docs/genesis/trident.testnet.genesis.json` passes
+   `validate_freeze_ready` for `agora-trident-testnet-1` and live
+   materialize requires `compose_trident_state_root` ==
+   `TridentHeader.state_root` (`./scripts/trident_ceremony_freeze.sh prove`).
+   Maturity remains **Experimental**; generated secp256k1 keys; not
+   mainnet. The UNFROZEN draft stays fail-closed. Default docker-compose
+   still boots frozen v2. An Experimental mesh artifact
+   (`agora-trident-experimental-testnet-1`) remains for M1 smoke. Public
+   testnet is **not** declared until default ops + seeder/faucet/runbook
+   + RandomX multi-node IBD/finality. Frozen v2 TLT peers still never
+   finalize (empty OVL/DRC genesis sets).
 2. **Civic votes stay local-admin** — `CivicSnapshot` / forum / Ecclesia
    RPC cannot honestly become a consensus lane. Types have no secp256k1
    envelope, vote weight is caller-supplied (`raw_balance` /
