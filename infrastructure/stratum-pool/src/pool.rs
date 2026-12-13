@@ -152,6 +152,8 @@ mod tests {
             mission_registrations: Vec::new(),
             treasury_disbursements: Vec::new(),
             vesting_unlocks: Vec::new(),
+            civic_proposals: Vec::new(),
+            civic_votes: Vec::new(),
         }
     }
 
