@@ -9,6 +9,7 @@ import { addressHrpForNetwork, encodeAddress, parseAddress } from "./address.ts"
 import type { LightClient, LightUtxo } from "./rpc.ts";
 import { selectTltCoins } from "./coinselect.ts";
 import {
+  accountFromSecretHex,
   chainIdForNetwork,
   deriveAccount,
   signTransactionBody,
@@ -411,7 +412,8 @@ export function parseRecipient(input: string, network: string): { hex: string; b
 }
 
 export async function buildSignedAccountTransfer(options: {
-  mnemonic: string;
+  mnemonic?: string;
+  secretHex?: string;
   accountIndex?: number;
   asset: NativeAssetTicker;
   toAddress: string;
@@ -424,7 +426,16 @@ export async function buildSignedAccountTransfer(options: {
 }): Promise<BuiltTypedEnvelope> {
   if (options.amount <= 0) throw new Error("amount must be > 0");
   const network = options.network ?? "mainnet";
-  const account = accountFromMnemonic(options.mnemonic, network, options.accountIndex ?? 0);
+  const account = options.secretHex
+    ? accountFromSecretHex(options.secretHex, network)
+    : accountFromMnemonic(
+        options.mnemonic ??
+          (() => {
+            throw new Error("mnemonic or secretHex required for account transfer");
+          })(),
+        network,
+        options.accountIndex ?? 0,
+      );
   const to = parseRecipient(options.toAddress, network);
   const asset = options.asset === "OVL" ? NATIVE_ASSET_OVL : NATIVE_ASSET_DRC;
   const from = hexToBytes(account.addressHex);
@@ -839,7 +850,8 @@ export async function accountNonce(
 export async function sendAccountTransfer(
   client: LightClient,
   options: {
-    mnemonic: string;
+    mnemonic?: string;
+    secretHex?: string;
     asset: NativeAssetTicker;
     toAddress: string;
     amount: number;
@@ -849,7 +861,16 @@ export async function sendAccountTransfer(
   },
 ): Promise<{ id: string; built: BuiltTypedEnvelope }> {
   const network = options.network ?? "mainnet";
-  const account = accountFromMnemonic(options.mnemonic, network, options.accountIndex ?? 0);
+  const account = options.secretHex
+    ? accountFromSecretHex(options.secretHex, network)
+    : accountFromMnemonic(
+        options.mnemonic ??
+          (() => {
+            throw new Error("mnemonic or secretHex required for account transfer");
+          })(),
+        network,
+        options.accountIndex ?? 0,
+      );
   const bind = await nodeBinding(client, network);
   let fee = options.fee;
   if (fee === undefined) {
@@ -870,6 +891,21 @@ export async function sendAccountTransfer(
   });
   const result = await client.submitAccountTransfer(built.tx);
   return { id: result.account_tx_id, built };
+}
+
+/** Sign and submit an OVL/DRC account transfer from an explicit secret (device-local). */
+export async function sendAccountTransferFromSecret(
+  client: LightClient,
+  options: {
+    secretHex: string;
+    asset: NativeAssetTicker;
+    toAddress: string;
+    amount: number;
+    fee?: number;
+    network?: string;
+  },
+): Promise<{ id: string; built: BuiltTypedEnvelope }> {
+  return sendAccountTransfer(client, options);
 }
 
 export async function sendOvlExecution(

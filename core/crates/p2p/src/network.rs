@@ -1,3 +1,6 @@
+// libp2p NetworkBehaviour derive emits unreachable_code on rustc 1.100+.
+#![allow(unreachable_code)]
+
 use std::{
     collections::{hash_map::DefaultHasher, HashMap},
     hash::{Hash as StdHash, Hasher},
@@ -292,8 +295,9 @@ impl NetworkNode {
                 libp2p::yamux::Config::default,
             )
             .map_err(|e| P2pError::Network(e.to_string()))?
-            .with_behaviour(|_| behaviour)
-            .map_err(|e| P2pError::Network(e.to_string()))?
+            // Closure is infallible; Result error is Infallible on current libp2p.
+            .with_behaviour(|_| Ok(behaviour))
+            .expect("AgoraBehaviour construction is infallible")
             .with_swarm_config(|c| c.with_idle_connection_timeout(Duration::from_secs(60)))
             .build();
 

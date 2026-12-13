@@ -42,30 +42,37 @@ Host RPC for that profile: `http://127.0.0.1:8555/rpc`. Clear
 `scripts/experimental_trident_mesh.sh` boots a seeder plus two
 `agora-node` processes against the Experimental artifact without Docker.
 
-Recorded on this host (2026-10-10), `agora-node --no-default-features`
-(then in-memory store; RandomX hasher falls back to SHA-256 because
-`libstdc++` headers are missing and `rust-randomx` / default
-`rocksdb+randomx` do not compile). Subsequent `--no-default-features`
-boots persist `$AGORA_DATA/portable/state.bin` / `state.wal` and
-`$AGORA_DATA/portable/mempool.bin` / `mempool.wal`. Default-features
-nodes persist pending envelopes in RocksDB `cf_mempool` instead.
-Neither path is a public-testnet durability claim:
+#### M1 closing path (required): default-features RandomX + RocksDB
 
-| Step | Result |
-| --- | --- |
-| Boot | Both nodes materialized freeze-ready Block 0. `chain_id` = `agora-trident-experimental-testnet-1`. Gossip `genesis_hash` = `d81e0f9c…` (live `BlockHeader` id). `artifact_identity` = `68b3c7af…`. Fingerprint prefix `52b5fc85…`. |
-| Peers | First-boot simultaneous seeder dials failed Noise handshake. Stagger / `AGORA_BOOTSTRAP` from B→A connected (`connected_peers=1`). Headers-first IBD at genesis reported the peer was not ahead. |
-| Tx | Device-local TLT spend from generated key `0xa3…` admitted on A (`pending`). A 2026-10-10 lab run missed B’s mempool because gossip verified against `agora-testnet-1` while RPC/wallets used `agora-trident-experimental-testnet-1`. Gossip now reuses [`ChainState::auth_context`] (same snapshot as `NodeBackend`). `agora-node` regression: `experimental_bound_spend_gossips_into_peer_mempool`. |
-| Mine + IBD | `agora-miner --no-default-features` found a SHA-256 fallback solution at `daa_min_level=8` (`00997c73…`). B’s tip set matched A. The earlier recorded spend was `confirmed` on B via the block because mempool gossip had been rejected. |
-    | Dual-PoS | `agora_getFinality` returned a signable checkpoint body. OVL (`0xa1…`) then DRC (`0xa2…`) attestations finalized the tip on A; B converged to `Finalized` over gossip. That recorded run used then-default `min_pow_depth=1` (tip blue_score 2). Subsequent code copies the artifact threshold (`8`) into live admit. |
-
-This is a local Experimental lab mesh. It is **not** Public testnet, not
-ceremony-final, and not a RandomX public-network proof. Default compose
-stays on frozen v2.
+Milestone **M1** (Experimental mesh hardening) closes only when this path is
+green. Needs `cmake`, `g++`/`clang`, and `libstdc++` (see `.cargo/config.toml`).
+One-shot:
 
 ```bash
-cargo build -p agora-node --no-default-features -p agora-dns-seeder
-cargo build -p agora-miner-sidecar --no-default-features
+./scripts/experimental_trident_mesh.sh smoke-all
+```
+
+That builds `agora-node` / `agora-miner-sidecar` / `agora-dns-seeder` with
+**default features** (`rocksdb` + `randomx`), boots the mesh, then runs:
+
+| Step | What it proves |
+| --- | --- |
+| Backend assert | RocksDB datadir (`CURRENT`, no `portable/`), `pow=randomx`, experimental `chain_id` |
+| `smoke-tx` | TLT spend A→B mempool gossip |
+| `smoke-accounts` | OVL + DRC account transfers enter the template lane |
+| `smoke-ibd` | RandomX mine past artifact `pow_work_threshold` (8) + tip converge |
+| `smoke-accounts-confirm` | Recipient balances show confirmed OVL/DRC account path |
+| `smoke-finality` | OVL+DRC checkpoint attest → `Finalized` on both nodes |
+
+Recorded green on a RandomX+RocksDB host (2026-12-08): miner banner
+`agora-miner: RandomX loop`, IBD of 10 blocks, tip `blue_score=11` with
+`pow_work_met=true`, dual-PoS `Finalized` on A and B. Maturity remains
+**Experimental** — not Public testnet, not ceremony-final, not mainnet.
+
+Manual equivalent:
+
+```bash
+./scripts/experimental_trident_mesh.sh build
 ./scripts/experimental_trident_mesh.sh wipe
 ./scripts/experimental_trident_mesh.sh seeder          # terminal 0
 ./scripts/experimental_trident_mesh.sh node-a          # terminal 1
@@ -73,10 +80,26 @@ cargo build -p agora-miner-sidecar --no-default-features
 AGORA_BOOTSTRAP=/ip4/127.0.0.1/tcp/16121/p2p/<node-a-peerid> \
   ./scripts/experimental_trident_mesh.sh node-b        # terminal 2
 ./scripts/experimental_trident_mesh.sh wait-peers
-./scripts/experimental_trident_mesh.sh smoke-tx        # A admit → B pending / mempool
-./scripts/experimental_trident_mesh.sh smoke-ibd       # mine 1 + tip converge
-./scripts/experimental_trident_mesh.sh smoke-finality  # OVL+DRC attest
+./scripts/experimental_trident_mesh.sh smoke-tx
+./scripts/experimental_trident_mesh.sh smoke-accounts
+./scripts/experimental_trident_mesh.sh smoke-ibd       # mines ≥ pow_work_threshold+2
+./scripts/experimental_trident_mesh.sh smoke-accounts-confirm
+./scripts/experimental_trident_mesh.sh smoke-finality
 ```
+
+#### Lab-only fallback (does **not** close M1)
+
+`--no-default-features` uses portable `$AGORA_DATA/portable/state.bin` and the
+SHA-256 RandomX hasher fallback when `rust-randomx` cannot link. Documenting a
+host linker/`libstdc++` blocker is ops notes only — it does **not** close M1.
+Opt in explicitly:
+
+```bash
+AGORA_ALLOW_SHA256_FALLBACK=1 ./scripts/experimental_trident_mesh.sh build
+# … then the same mesh commands with AGORA_ALLOW_SHA256_FALLBACK=1
+```
+
+Default compose stays on frozen v2.
 
 ## Quick start (Docker)
 
