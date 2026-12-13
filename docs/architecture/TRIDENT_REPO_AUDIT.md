@@ -19,7 +19,7 @@ parity files keep their own `INCOMPLETE` status lines.
 
 | Constant | Value | Notes |
 | --- | --- | --- |
-| `TRIDENT_PROTOCOL_VERSION` | 32 | Shared by `agora-p2p` fingerprint and `agora-state-machine` genesis. v32 appends vesting-unlock gossip; v31 treasury; v30 Hub / Grant / Mission |
+| `TRIDENT_PROTOCOL_VERSION` | 33 | Shared by `agora-p2p` fingerprint and `agora-state-machine` genesis. v33 appends civic proposal/vote gossip; v32 vesting; v31 treasury; v30 Hub / Grant / Mission |
 | Datadir `SCHEMA_VERSION` | 22 | Experimental; `OVL_EVM_SCHEMA_VERSION` is also 22 |
 | DRC fee-burn schema | 20 | Lifetime burned counters |
 | DRC ledger-index datadir | 21 | Common live-object / receipt rebuild |
@@ -28,6 +28,7 @@ parity files keep their own `INCOMPLETE` status lines.
 | Combined body v21 | hub/grant/mission wrap | Empty new lanes stay off the frozen wire; community-only bodies write empty offer+covenant+passport vecs |
 | Combined body v22 | treasury wrap | Empty treasury stays off the frozen wire |
 | Combined body v23 | vesting wrap | Empty vesting stays off the frozen wire; vesting-only bodies write empty treasury |
+| Combined body v24 | civic wrap | Empty civic stays off the frozen wire; civic-only bodies write empty vesting |
 | DA body wrap | v5 | Empty `data_commitments` keep the v4 root |
 | Consensus / tx signing | secp256k1 | No custom crypto |
 | Outer encoding | Borsh | JSON-RPC is a convenience surface |
@@ -49,7 +50,7 @@ Independent quorums; no price-oracle mixing.
 | DRC payments + XRPL-like objects | Wired (Experimental) | Typed envelopes through offer cancel | Wired; family reservations | Typed submit/get methods | Shared builders for payment, DEX, escrow, Checks, channels, tickets, regular key, signer list, deposit preauth, account policy, trust lines, issued controls |
 | DRC native DEX | Wired (Experimental) | `DrcOfferCreate` / `DrcOfferCancel` | Wired | Create/cancel + offer/account/book reads | Shared builders + desktop/mobile native-DRC-vs-issued send |
 | Dual-PoS finality / staking | Wired (Experimental) | `CheckpointAttestation`, `StakeTx` | Wired | Validator / pool / `agora_submitStakeTx` | Light-client reads exist |
-| Protocol treasuries / community registry | Passport + Hub/Grant/Mission + treasury spend + vesting unlock: Wired (Experimental) | `PassportAttestation` (v29), Hub/Grant/Mission (v30), `TreasuryDisbursement` (v31), `VestingUnlock` (v32) | Passport 30; hub/grant/mission 31–33; treasury 34; vesting 35 | Passport + hub/grant/mission + treasury + vesting submit/get/nonce; `agora_getCommunityRegistry` / `agora_getProtocolTreasuries` | Shared builders + submit. No unsigned mutation RPC |
+| Protocol treasuries / community / civic | Passport + Hub/Grant/Mission + treasury + vesting + civic: Wired (Experimental / Public testnet lane) | `PassportAttestation` (v29), Hub/Grant/Mission (v30), `TreasuryDisbursement` (v31), `VestingUnlock` (v32), `CivicProposal`/`CivicVote` (v33) | Passport 30; hub/grant/mission 31–33; treasury 34; vesting 35; civic 36–37 | Passport + hub/grant/mission + treasury + vesting + civic submit/get/nonce/summary; `agora_getCommunityRegistry` / `agora_getProtocolTreasuries` | Shared builders + submit. No unsigned mutation RPC |
 | DA commitments | Apply + journal + TLT fee | `NetworkMessage::DataCommitment` (v25) | Wired; default Experimental boot + `DA_INCLUSION_FEE_TLT` | `agora_submitDataCommitment` / `agora_getDataCommitment` | Light-client query + submit wrappers |
 
 `agora_getBalance` remains the TLT UTXO sum. Native OVL/DRC account
@@ -61,8 +62,8 @@ balances and shared nonces are `agora_getAccountBalances`. Ethereum
 ## P2P and compact blocks
 
 `NetworkMessage` Borsh discriminants are append-only through
-`VestingUnlock` (42). Hub/Grant/Mission use 38–40; treasury uses 41;
-vesting uses 42.
+`CivicVote` (44). Hub/Grant/Mission use 38–40; treasury uses 41;
+vesting uses 42; civic proposal/vote use 43–44.
 
 `compact_from_block` keeps UTXO-only `CompactBlock`. Named typed lanes use
 `TypedCompactBlock` with a per-kind short-id list so offers, covenants, DA,
@@ -121,7 +122,8 @@ infrastructure servers or store operator keys.
 
 | Component | Maturity | Wiring |
 | --- | --- | --- |
-| Civic constitution / forum / Ecclesia prototype | Experimental administrative RPC | **Stays local-admin.** Types are unsigned JSON (`CivicSnapshot` at `meta/governance`). Vote weight is caller-supplied. Not gossiped, not journaled, not in the governance root. See `docs/core/governance.md` |
+| Civic constitution / forum prototype | Experimental administrative RPC | **Local-admin only.** Unsigned JSON (`CivicSnapshot` at `meta/governance`). Vote weight caller-supplied. Not gossiped. See `docs/core/governance.md` |
+| Honest on-chain civic votes | Public testnet lane (Experimental depth) | Signed `CivicProposalTx` / `CivicVoteTx` (v33). TLT-UTXO quadratic weight at apply. `canonical_civic_root` in state root v17. TextSignal only; no execute side effects |
 | Canonical Hub registry | Experimental | Signed `HubRegistration` lane: apply/journal/gossip/mempool/RPC/light-client. First coordinator signs; apply writes Active hub |
 | Canonical Passport attestations | Experimental | Signed `PassportAttestation` lane: apply/journal/gossip/mempool/RPC/light-client |
 | Canonical Grant / Mission registry | Experimental | Signed `GrantRegistration` / `MissionRegistration` lanes. Registrar/sponsor must be an active hub coordinator |
@@ -204,13 +206,13 @@ These are real unfinished paths, not parity slogans:
    and `./scripts/public_trident_mesh.sh prove` (RandomX+RocksDB dual-PoS).
    Not mainnet. The UNFROZEN draft stays fail-closed. Legacy frozen v2
    remains on the `legacy-v2` compose profile (never finalizes).
-2. **Civic votes stay local-admin** — `CivicSnapshot` / forum / Ecclesia
-   RPC cannot honestly become a consensus lane. Types have no secp256k1
-   envelope, vote weight is caller-supplied (`raw_balance` /
-   `total_supply`), and the JSON blob is excluded from
-   `governance_treasury_root`. A real civic lane needs new signed types
-   plus TLT-UTXO weight proofs; wrapping the current snapshot would be
-   fake consensus. Documented in `docs/core/governance.md`.
+2. **Local-admin `CivicSnapshot` stays non-consensus** — forum /
+   `agora_castGovVote` remain trusted-caller JSON at `meta/governance`.
+   Honest on-chain votes use **new** signed envelopes
+   (`CivicProposalTx` / `CivicVoteTx`, protocol v33) with apply-time
+   TLT-UTXO quadratic weight and `canonical_civic_root` in the Trident
+   state root. Do not wrap the unsigned snapshot. See
+   `docs/core/governance.md`.
 3. **`TridentHeader` stays off the gossip wire** — required. Frozen v2
    history and compact IBD identify vertices by `Block::id()`
    (`BlockHeader`). Collapsing that onto `TridentHeader.commitment_hash()`
@@ -284,9 +286,11 @@ This audit close-out adds:
   claim against genesis schedules, unlocked progress in
   `agora-governance-treasury-root-v3`, submit/get/nonce RPC, and
   `typed-lanes-vesting.ts`. Time source is block `timestamp_ms`.
-- Civic votes remain local-admin by design: existing types cannot be
-  honest consensus envelopes (no secp256k1 bind, caller-supplied weight,
-  JSON Meta snapshot). No gossip discriminant is added.
+- Protocol v33 `NetworkMessage::CivicProposal` / `CivicVote` (43–44),
+  compact lanes 36–37, body wrap v24, state `agora-trident-state-v25`,
+  state-root domain `agora-trident-state-root-v17`, apply-time TLT-UTXO
+  quadratic weight, `canonical_civic_root`, submit/get/list/summary RPC,
+  and `typed-lanes-civic.ts`. Local-admin `CivicSnapshot` unchanged.
 - `agora_getNodeInfo` keeps `genesis_hash` as the gossip `BlockHeader`
   id and, on a Trident datadir, also reports `trident_header_hash`,
   `artifact_identity`, and `block_zero_commitment`. IBD/mining stay on

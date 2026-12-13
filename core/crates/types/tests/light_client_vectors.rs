@@ -469,3 +469,27 @@ fn stake_tx_v1_bond_signing_bytes_are_locked() {
     assert_eq!(json["actor"].as_array().unwrap().len(), 20);
     assert_eq!(json["consensus_pubkey"].as_array().unwrap().len(), 33);
 }
+
+#[test]
+fn civic_proposal_and_vote_signing_bytes_are_locked() {
+    use agora_types::{
+        CivicProposalKind, CivicProposalTx, CivicVoteChoice, CivicVoteTx, CIVIC_MIN_VOTING_PERIOD_MS,
+    };
+    let proposal = CivicProposalTx::unsigned(
+        addr(1),
+        "signal".into(),
+        Hash([2; 32]),
+        CivicProposalKind::TextSignal,
+        CIVIC_MIN_VOTING_PERIOD_MS,
+        0,
+    );
+    assert_eq!(
+        hex::encode(proposal.signing_bytes_bound("agora-testnet-1", &genesis())),
+        "1700000061676f72612d63697669632d70726f706f73616c2d76310f00000061676f72612d746573746e65742d310123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef010000000101010101010101010101010101010101010101060000007369676e616c02020202020202020202020202020202020202020202020202020202020202020080ee3600000000000000000000000000"
+    );
+    let vote = CivicVoteTx::unsigned(addr(3), Hash([4; 32]), CivicVoteChoice::Yes, 1);
+    assert_eq!(
+        hex::encode(vote.signing_bytes_bound("agora-testnet-1", &genesis())),
+        "1300000061676f72612d63697669632d766f74652d76310f00000061676f72612d746573746e65742d310123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0100000003030303030303030303030303030303030303030404040404040404040404040404040404040404040404040404040404040404000100000000000000"
+    );
+}

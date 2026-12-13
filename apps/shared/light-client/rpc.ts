@@ -459,6 +459,38 @@ export type LightClient = {
     beneficiary: string;
     nonce: number;
   }>;
+  getCivicProposal: (proposalId: string) => Promise<{
+    proposal_id: string;
+    status: string;
+    proposal: unknown | null;
+  }>;
+  getCivicAuthorNonce: (author: string) => Promise<{
+    author: string;
+    nonce: number;
+  }>;
+  listCivicProposals: (limit?: number) => Promise<{
+    count: number;
+    proposals: unknown[];
+  }>;
+  getCivicBallot: (
+    proposalId: string,
+    voter: string,
+  ) => Promise<{
+    proposal_id: string;
+    voter: string;
+    status: string;
+    ballot: unknown | null;
+  }>;
+  getCivicVoterNonce: (voter: string) => Promise<{
+    voter: string;
+    nonce: number;
+  }>;
+  getCivicSummary: () => Promise<{
+    version: number;
+    root: string;
+    proposal_count: number;
+    ballot_count: number;
+  }>;
   getDrcObject: (objectId: string) => Promise<{
     object_id: string;
     status: "live" | "unknown";
@@ -612,6 +644,12 @@ export type LightClient = {
   }>;
   submitVestingUnlock: (unlock: unknown) => Promise<{
     unlock_id: string;
+  }>;
+  submitCivicProposal: (proposal: unknown) => Promise<{
+    proposal_id: string;
+  }>;
+  submitCivicVote: (vote: unknown) => Promise<{
+    vote_id: string;
   }>;
   submitStakeTx: (tx: unknown) => Promise<{
     stake_tx_id: string;
@@ -796,6 +834,41 @@ export function createLightClient(config: LightClientConfig): LightClient {
       call<{ beneficiary: string; nonce: number }>("agora_getVestingNonce", {
         beneficiary,
       }),
+    getCivicProposal: (proposalId) =>
+      call<{
+        proposal_id: string;
+        status: string;
+        proposal: unknown | null;
+      }>("agora_getCivicProposal", { proposal_id: proposalId }),
+    getCivicAuthorNonce: (author) =>
+      call<{ author: string; nonce: number }>("agora_getCivicAuthorNonce", {
+        author,
+      }),
+    listCivicProposals: (limit = 64) =>
+      call<{ count: number; proposals: unknown[] }>("agora_listCivicProposals", {
+        limit,
+      }),
+    getCivicBallot: (proposalId, voter) =>
+      call<{
+        proposal_id: string;
+        voter: string;
+        status: string;
+        ballot: unknown | null;
+      }>("agora_getCivicBallot", {
+        proposal_id: proposalId,
+        voter,
+      }),
+    getCivicVoterNonce: (voter) =>
+      call<{ voter: string; nonce: number }>("agora_getCivicVoterNonce", {
+        voter,
+      }),
+    getCivicSummary: () =>
+      call<{
+        version: number;
+        root: string;
+        proposal_count: number;
+        ballot_count: number;
+      }>("agora_getCivicSummary", []),
     getDrcObject: (objectId) =>
       call<{
         object_id: string;
@@ -1080,6 +1153,10 @@ export function createLightClient(config: LightClientConfig): LightClient {
       }),
     submitVestingUnlock: (unlock) =>
       call<{ unlock_id: string }>("agora_submitVestingUnlock", { unlock }),
+    submitCivicProposal: (proposal) =>
+      call<{ proposal_id: string }>("agora_submitCivicProposal", { proposal }),
+    submitCivicVote: (vote) =>
+      call<{ vote_id: string }>("agora_submitCivicVote", { vote }),
     submitStakeTx: (tx) =>
       call<{
         stake_tx_id: string;
